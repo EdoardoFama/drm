@@ -16,6 +16,26 @@ export interface Env {
   APP_TIGO_PASSWORD?: string
   APP_MONZA_USERNAME?: string
   APP_MONZA_PASSWORD?: string
+
+  MAIL_HOST?: string
+  MAIL_PORT?: string
+  MAIL_USERNAME?: string
+  MAIL_PASSWORD?: string
+}
+
+export interface UsuarioRow {
+  id: number
+  username: string
+  email: string
+  nome: string
+  password_hash: string
+  email_verificado: number
+  codigo_verificacao: string | null
+  codigo_verificacao_expira_em: string | null
+  codigo_enviado_em: string | null
+  token_reset_senha: string | null
+  token_reset_expira_em: string | null
+  criado_em: string
 }
 
 export interface Variables {

@@ -1,16 +1,10 @@
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
-import { deleteCookie, setCookie } from 'hono/cookie'
 import { HTTPException } from 'hono/http-exception'
-import {
-  generateJwtToken,
-  getJwtExpirationSeconds,
-  jwtAuthMiddleware,
-  rateLimitMiddleware,
-  validateUserCredentials,
-} from './auth'
+import { jwtAuthMiddleware, rateLimitMiddleware } from './auth'
 import { alertasRoutes } from './routes/alertas'
 import { anexosRoutes } from './routes/anexos'
+import { authPublicRoutes } from './routes/auth'
 import { carroRoutes } from './routes/carro'
 import { combustivelRoutes } from './routes/combustivel'
 import { dashboardRoutes } from './routes/dashboard'
@@ -20,7 +14,7 @@ import { pecasRoutes } from './routes/pecas'
 import { problemasRoutes } from './routes/problemas'
 import { projecaoRoutes } from './routes/projecao'
 import { trocasRoutes } from './routes/trocas'
-import type { AppContext, AppEnv } from './types'
+import type { AppContext, AppEnv, UsuarioRow } from './types'
 
 const app = new Hono<AppEnv>()
 
@@ -58,65 +52,32 @@ const healthHandler = async (c: AppContext) => {
 app.get('/health', healthHandler)
 app.get('/api/health', healthHandler)
 
-// ---- Autenticação pública (/api/login form-urlencoded ou JSON, /api/auth/login JSON, /api/logout) ----
-async function handleLogin(c: AppContext) {
-  let username = ''
-  let password = ''
-
-  const contentType = c.req.header('Content-Type') || ''
-  if (contentType.includes('application/json')) {
-    const body = await c.req
-      .json<{ username?: string; password?: string }>()
-      .catch((): { username?: string; password?: string } => ({}))
-    username = body.username || ''
-    password = body.password || ''
-  } else {
-    const body = await c.req.parseBody()
-    username = typeof body['username'] === 'string' ? body['username'] : ''
-    password = typeof body['password'] === 'string' ? body['password'] : ''
-  }
-
-  const validUser = validateUserCredentials(username, password, c.env)
-  if (!validUser) {
-    return c.json({ error: 'Credenciais inválidas' }, 401)
-  }
-
-  const token = await generateJwtToken(validUser, c.env)
-  const expiresIn = getJwtExpirationSeconds(c.env)
-  const isSecure = new URL(c.req.url).protocol === 'https:'
-
-  setCookie(c, 'jwt_token', token, {
-    httpOnly: true,
-    sameSite: 'Lax',
-    secure: isSecure,
-    path: '/',
-    maxAge: expiresIn,
-  })
-
-  return c.json({
-    status: 'ok',
-    token,
-    username: validUser,
-    expiresIn,
-  })
-}
-
-app.post('/api/login', handleLogin)
-app.post('/api/auth/login', handleLogin)
-
-app.post('/api/logout', (c) => {
-  deleteCookie(c, 'jwt_token', { path: '/' })
-  return c.json({ status: 'logged_out' })
-})
+// ---- Rotas públicas de autenticação (login, cadastro, verificação e recuperação de senha) ----
+app.route('/api', authPublicRoutes)
 
 // ---- Rotas autenticadas da API ----
 app.use('/api/*', jwtAuthMiddleware)
 
-app.get('/api/auth/me', (c) => {
-  return c.json({
+app.get('/api/auth/me', async (c) => {
+  const username = c.get('username')
+  const body: Record<string, unknown> = {
     authenticated: true,
-    username: c.get('username'),
-  })
+    username,
+  }
+  try {
+    const user = await c.env.DB.prepare(
+      `SELECT nome, email FROM usuario WHERE LOWER(username) = LOWER(?) LIMIT 1`
+    )
+      .bind(username)
+      .first<Pick<UsuarioRow, 'nome' | 'email'>>()
+    if (user) {
+      body.nome = user.nome
+      body.email = user.email
+    }
+  } catch {
+    // Tabela usuario ainda não migrada ou conta legada
+  }
+  return c.json(body)
 })
 
 app.route('/api/carro', carroRoutes)

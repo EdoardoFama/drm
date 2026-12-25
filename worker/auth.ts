@@ -1,8 +1,9 @@
 import type { MiddlewareHandler } from 'hono'
 import { getCookie } from 'hono/cookie'
-import type { AppEnv, Env } from './types'
+import type { AppEnv, Env, UsuarioRow } from './types'
 
 const DEFAULT_SECRET = 'drm_cloudflare_super_secret_jwt_key_2026_prod_key_32_chars'
+const PBKDF2_ITERATIONS = 100000
 
 function base64UrlEncode(bytes: Uint8Array): string {
   let binary = ''
@@ -20,6 +21,96 @@ function base64UrlDecode(str: string): Uint8Array {
     bytes[i] = binary.charCodeAt(i)
   }
   return bytes
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = ''
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i])
+  }
+  return btoa(binary)
+}
+
+function base64ToBytes(b64: string): Uint8Array {
+  const binary = atob(b64)
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i)
+  }
+  return bytes
+}
+
+function timingSafeEqual(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false
+  let diff = 0
+  for (let i = 0; i < a.length; i++) {
+    diff |= a[i] ^ b[i]
+  }
+  return diff === 0
+}
+
+export async function hashPassword(password: string): Promise<string> {
+  const salt = new Uint8Array(16)
+  crypto.getRandomValues(salt)
+
+  const keyMaterial = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(password),
+    'PBKDF2',
+    false,
+    ['deriveBits']
+  )
+
+  const derivedBits = await crypto.subtle.deriveBits(
+    {
+      name: 'PBKDF2',
+      salt,
+      iterations: PBKDF2_ITERATIONS,
+      hash: 'SHA-256',
+    },
+    keyMaterial,
+    256
+  )
+
+  return `pbkdf2_sha256$${PBKDF2_ITERATIONS}$${bytesToBase64(salt)}$${bytesToBase64(new Uint8Array(derivedBits))}`
+}
+
+export async function verifyPassword(password: string, storedHash: string): Promise<boolean> {
+  try {
+    const parts = storedHash.split('$')
+    if (parts.length !== 4 || parts[0] !== 'pbkdf2_sha256') {
+      return false
+    }
+    const iterations = Number(parts[1])
+    if (!Number.isFinite(iterations) || iterations <= 0 || iterations > 100000) {
+      return false
+    }
+    const salt = base64ToBytes(parts[2])
+    const expected = base64ToBytes(parts[3])
+
+    const keyMaterial = await crypto.subtle.importKey(
+      'raw',
+      new TextEncoder().encode(password),
+      'PBKDF2',
+      false,
+      ['deriveBits']
+    )
+
+    const derivedBits = await crypto.subtle.deriveBits(
+      {
+        name: 'PBKDF2',
+        salt,
+        iterations,
+        hash: 'SHA-256',
+      },
+      keyMaterial,
+      expected.length * 8
+    )
+
+    return timingSafeEqual(new Uint8Array(derivedBits), expected)
+  } catch {
+    return false
+  }
 }
 
 async function getCryptoKey(secret: string): Promise<CryptoKey> {
@@ -82,16 +173,69 @@ export async function verifyJwtToken(token: string, env: Env): Promise<string | 
   }
 }
 
-export function validateUserCredentials(username: string, password: string, env: Env): string | null {
-  const users: Array<{ user: string; pass: string }> = [
+function getLegacyUsers(env: Env): Array<{ user: string; pass: string }> {
+  return [
     { user: env.APP_ADMIN_USERNAME || 'delrey', pass: env.APP_ADMIN_PASSWORD || 'delrey123' },
     { user: env.APP_KAIO_USERNAME || 'kaiolucas', pass: env.APP_KAIO_PASSWORD || 'aecproblematica' },
     { user: env.APP_TIGO_USERNAME || 'tigo5x', pass: env.APP_TIGO_PASSWORD || 'tigo5x123' },
     { user: env.APP_MONZA_USERNAME || 'monza', pass: env.APP_MONZA_PASSWORD || 'monza123' },
   ]
+}
 
-  const match = users.find((u) => u.user === username && u.pass === password)
-  return match ? match.user : null
+export function isLegacyUsername(username: string, env: Env): boolean {
+  const norm = username.trim().toLowerCase()
+  return getLegacyUsers(env).some((u) => u.user.toLowerCase() === norm)
+}
+
+export type AuthResult =
+  | { status: 'ok'; username: string }
+  | { status: 'unverified'; email: string }
+  | { status: 'invalid' }
+
+export async function authenticateUser(
+  rawLogin: string,
+  password: string,
+  env: Env
+): Promise<AuthResult> {
+  const login = rawLogin.trim()
+  if (!login || !password) {
+    return { status: 'invalid' }
+  }
+
+  // 1. Contas legadas (delrey, kaiolucas, tigo5x, monza)
+  const legacyMatch = getLegacyUsers(env).find(
+    (u) => u.user.toLowerCase() === login.toLowerCase() && u.pass === password
+  )
+  if (legacyMatch) {
+    return { status: 'ok', username: legacyMatch.user }
+  }
+
+  // 2. Contas cadastradas via e-mail no banco D1 (tabela usuario)
+  try {
+    const user = await env.DB.prepare(
+      `SELECT * FROM usuario WHERE LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?) LIMIT 1`
+    )
+      .bind(login, login)
+      .first<UsuarioRow>()
+
+    if (!user) {
+      return { status: 'invalid' }
+    }
+
+    const validPass = await verifyPassword(password, user.password_hash)
+    if (!validPass) {
+      return { status: 'invalid' }
+    }
+
+    if (!user.email_verificado) {
+      return { status: 'unverified', email: user.email }
+    }
+
+    return { status: 'ok', username: user.username }
+  } catch (err) {
+    console.error('Erro ao consultar tabela usuario no D1:', err)
+    return { status: 'invalid' }
+  }
 }
 
 // Rate limiter simples por isolate (compatível com RateLimitingFilter do Java)
@@ -99,8 +243,18 @@ interface RateBucket {
   windowStart: number
   count: number
 }
-const loginRateMap = new Map<string, RateBucket>()
+const authRateMap = new Map<string, RateBucket>()
 const apiRateMap = new Map<string, RateBucket>()
+
+const AUTH_RATE_PATHS = new Set([
+  '/api/login',
+  '/api/auth/login',
+  '/api/auth/register',
+  '/api/auth/verify-email',
+  '/api/auth/resend-code',
+  '/api/auth/forgot-password',
+  '/api/auth/reset-password',
+])
 
 function isRateLimited(key: string, map: Map<string, RateBucket>, maxLimit: number): boolean {
   const now = Date.now()
@@ -121,13 +275,18 @@ export const rateLimitMiddleware: MiddlewareHandler<AppEnv> = async (c, next) =>
       c.req.header('X-Forwarded-For')?.split(',')[0]?.trim() ||
       'unknown'
 
-    const isLogin = (path === '/api/login' || path === '/api/auth/login') && c.req.method === 'POST'
-    if (isLogin) {
-      if (isRateLimited(ip, loginRateMap, 10)) {
-        return c.json({ error: 'Muitas tentativas de login. Por favor, aguarde um minuto.', status: 429 }, 429)
+    if (c.req.method === 'POST' && AUTH_RATE_PATHS.has(path)) {
+      if (isRateLimited(ip, authRateMap, 10)) {
+        return c.json(
+          { error: 'Muitas tentativas. Por favor, aguarde um minuto.', status: 429 },
+          429
+        )
       }
     } else if (isRateLimited(ip, apiRateMap, 120)) {
-      return c.json({ error: 'Limite de requisições excedido. Por favor, aguarde um momento.', status: 429 }, 429)
+      return c.json(
+        { error: 'Limite de requisições excedido. Por favor, aguarde um momento.', status: 429 },
+        429
+      )
     }
   }
   await next()
