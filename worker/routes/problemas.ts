@@ -104,6 +104,21 @@ problemasRoutes.post('/', async (c) => {
     observacoes?: string | null
   }>()
 
+  if (!req.titulo || !req.titulo.trim()) {
+    return c.json({ error: 'Título do problema é obrigatório' }, 400)
+  }
+
+  let trocaIdResolveu: number | null = null
+  if (req.trocaIdResolveu != null) {
+    const troca = await c.env.DB.prepare(`SELECT id, carro_id FROM troca WHERE id = ?`)
+      .bind(req.trocaIdResolveu)
+      .first<{ id: number; carro_id: number }>()
+    if (!troca || troca.carro_id !== carro.id) {
+      return c.json({ error: 'Troca informada não pertence ao veículo atual' }, 403)
+    }
+    trocaIdResolveu = troca.id
+  }
+
   const dataInicio = req.dataInicio || todayISO()
   const res = await c.env.DB.prepare(
     `INSERT INTO problema (carro_id, titulo, sintoma, data_inicio, data_resolucao, troca_id_resolveu, observacoes)
@@ -111,11 +126,11 @@ problemasRoutes.post('/', async (c) => {
   )
     .bind(
       carro.id,
-      req.titulo,
-      req.sintoma,
+      req.titulo.trim(),
+      req.sintoma || '',
       dataInicio,
       req.dataResolucao ?? null,
-      req.trocaIdResolveu ?? null,
+      trocaIdResolveu,
       req.observacoes ?? null
     )
     .run()
@@ -158,7 +173,16 @@ problemasRoutes.put('/:id', async (c) => {
   const sintoma = req.sintoma ?? existing.sintoma
   const dataInicio = req.dataInicio ?? existing.data_inicio
   const dataResolucao = req.dataResolucao ?? null
-  const trocaIdResolveu = req.trocaIdResolveu ?? null
+  let trocaIdResolveu: number | null = null
+  if (req.trocaIdResolveu != null) {
+    const troca = await c.env.DB.prepare(`SELECT id, carro_id FROM troca WHERE id = ?`)
+      .bind(req.trocaIdResolveu)
+      .first<{ id: number; carro_id: number }>()
+    if (!troca || troca.carro_id !== carro.id) {
+      return c.json({ error: 'Troca informada não pertence ao veículo atual' }, 403)
+    }
+    trocaIdResolveu = troca.id
+  }
   const observacoes = req.observacoes ?? null
 
   await c.env.DB.prepare(

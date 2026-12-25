@@ -2,16 +2,20 @@ import { Hono } from 'hono'
 import { deleteCookie, setCookie } from 'hono/cookie'
 import {
   authenticateUser,
+  clearFailedCodeAttempts,
   generateJwtToken,
   getJwtExpirationSeconds,
   hashPassword,
   isLegacyUsername,
+  MAX_CODE_ATTEMPTS,
+  recordFailedCodeAttempt,
 } from '../auth'
 import {
   enviarCodigoRecuperacaoSenha,
   enviarCodigoVerificacao,
   MailNotConfiguredError,
 } from '../email'
+import { logEvent, safeCompareStrings } from '../security'
 import type { AppContext, AppEnv, UsuarioRow } from '../types'
 
 const USERNAME_PATTERN = /^[a-zA-Z0-9._-]{3,40}$/
@@ -181,7 +185,10 @@ authPublicRoutes.post('/auth/register', async (c) => {
     if (err instanceof MailNotConfiguredError) {
       return c.json({ error: err.message }, 503)
     }
-    console.error('Falha ao enviar e-mail de verificação via Gmail SMTP:', err)
+    logEvent('error', 'smtp_send_verification_failed', {
+      email,
+      message: err instanceof Error ? err.message : String(err),
+    })
     return c.json(
       {
         error:
@@ -235,10 +242,6 @@ authPublicRoutes.post('/auth/verify-email', async (c) => {
     })
   }
 
-  if (!usuario.codigo_verificacao || usuario.codigo_verificacao !== codigo) {
-    return c.json({ error: 'Código inválido. Confira o número enviado para seu e-mail.' }, 400)
-  }
-
   const expMs = usuario.codigo_verificacao_expira_em
     ? Date.parse(usuario.codigo_verificacao_expira_em)
     : 0
@@ -248,6 +251,28 @@ authPublicRoutes.post('/auth/verify-email', async (c) => {
       400
     )
   }
+
+  const verifyAttemptKey = `verify:${usuario.email.toLowerCase()}`
+  if (!usuario.codigo_verificacao || !safeCompareStrings(usuario.codigo_verificacao, codigo)) {
+    const attempts = recordFailedCodeAttempt(verifyAttemptKey)
+    if (attempts >= MAX_CODE_ATTEMPTS) {
+      await c.env.DB.prepare(
+        `UPDATE usuario
+         SET codigo_verificacao = NULL, codigo_verificacao_expira_em = NULL
+         WHERE id = ?`
+      )
+        .bind(usuario.id)
+        .run()
+      clearFailedCodeAttempts(verifyAttemptKey)
+      return c.json(
+        { error: "Muitas tentativas incorretas. Clique em 'Reenviar código' para gerar um novo." },
+        429
+      )
+    }
+    return c.json({ error: 'Código inválido. Confira o número enviado para seu e-mail.' }, 400)
+  }
+
+  clearFailedCodeAttempts(verifyAttemptKey)
 
   await c.env.DB.prepare(
     `UPDATE usuario
@@ -318,7 +343,10 @@ authPublicRoutes.post('/auth/resend-code', async (c) => {
     if (err instanceof MailNotConfiguredError) {
       return c.json({ error: err.message }, 503)
     }
-    console.error('Falha ao reenviar e-mail via Gmail SMTP:', err)
+    logEvent('error', 'smtp_resend_verification_failed', {
+      email: usuario.email,
+      message: err instanceof Error ? err.message : String(err),
+    })
     return c.json({ error: 'Falha ao enviar o e-mail pelo Gmail. Tente novamente.' }, 500)
   }
 
@@ -360,7 +388,10 @@ authPublicRoutes.post('/auth/forgot-password', async (c) => {
       if (err instanceof MailNotConfiguredError) {
         return c.json({ error: err.message }, 503)
       }
-      console.error('Erro ao enviar e-mail de recuperação via Gmail SMTP:', err)
+      logEvent('error', 'smtp_reset_password_failed', {
+        email: usuario.email,
+        message: err instanceof Error ? err.message : String(err),
+      })
       return c.json({ error: 'Erro ao enviar e-mail de recuperação.' }, 500)
     }
   }
@@ -398,14 +429,32 @@ authPublicRoutes.post('/auth/reset-password', async (c) => {
     return c.json({ error: 'Código inválido ou expirado.' }, 400)
   }
 
-  if (!usuario.token_reset_senha || usuario.token_reset_senha !== codigo) {
-    return c.json({ error: 'Código inválido.' }, 400)
-  }
-
   const expMs = usuario.token_reset_expira_em ? Date.parse(usuario.token_reset_expira_em) : 0
   if (!expMs || Date.now() > expMs) {
     return c.json({ error: 'Este código expirou. Solicite um novo código.' }, 400)
   }
+
+  const resetAttemptKey = `reset:${usuario.email.toLowerCase()}`
+  if (!usuario.token_reset_senha || !safeCompareStrings(usuario.token_reset_senha, codigo)) {
+    const attempts = recordFailedCodeAttempt(resetAttemptKey)
+    if (attempts >= MAX_CODE_ATTEMPTS) {
+      await c.env.DB.prepare(
+        `UPDATE usuario
+         SET token_reset_senha = NULL, token_reset_expira_em = NULL
+         WHERE id = ?`
+      )
+        .bind(usuario.id)
+        .run()
+      clearFailedCodeAttempts(resetAttemptKey)
+      return c.json(
+        { error: 'Muitas tentativas incorretas. Solicite um novo código de recuperação.' },
+        429
+      )
+    }
+    return c.json({ error: 'Código inválido.' }, 400)
+  }
+
+  clearFailedCodeAttempts(resetAttemptKey)
 
   const passwordHash = await hashPassword(novaSenha)
   await c.env.DB.prepare(

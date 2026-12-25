@@ -1,5 +1,6 @@
 import type { MiddlewareHandler } from 'hono'
 import { getCookie } from 'hono/cookie'
+import { safeCompareStrings } from './security'
 import type { AppEnv, Env, UsuarioRow } from './types'
 
 const DEFAULT_SECRET = 'drm_cloudflare_super_secret_jwt_key_2026_prod_key_32_chars'
@@ -202,9 +203,9 @@ export async function authenticateUser(
     return { status: 'invalid' }
   }
 
-  // 1. Contas legadas (delrey, kaiolucas, tigo5x, monza)
+  // 1. Contas legadas (delrey, kaiolucas, tigo5x, monza) com comparação em tempo constante
   const legacyMatch = getLegacyUsers(env).find(
-    (u) => u.user.toLowerCase() === login.toLowerCase() && u.pass === password
+    (u) => u.user.toLowerCase() === login.toLowerCase() && safeCompareStrings(u.pass, password)
   )
   if (legacyMatch) {
     return { status: 'ok', username: legacyMatch.user }
@@ -256,8 +257,20 @@ const AUTH_RATE_PATHS = new Set([
   '/api/auth/reset-password',
 ])
 
+const MAX_RATE_BUCKETS = 500
+
+function pruneExpiredBuckets(map: Map<string, RateBucket>, now: number): void {
+  if (map.size <= MAX_RATE_BUCKETS) return
+  for (const [key, bucket] of map) {
+    if (now - bucket.windowStart > 60000) {
+      map.delete(key)
+    }
+  }
+}
+
 function isRateLimited(key: string, map: Map<string, RateBucket>, maxLimit: number): boolean {
   const now = Date.now()
+  pruneExpiredBuckets(map, now)
   const existing = map.get(key)
   if (!existing || now - existing.windowStart > 60000) {
     map.set(key, { windowStart: now, count: 1 })
@@ -265,6 +278,26 @@ function isRateLimited(key: string, map: Map<string, RateBucket>, maxLimit: numb
   }
   existing.count += 1
   return existing.count > maxLimit
+}
+
+// Proteção contra força bruta nos códigos de 6 dígitos (invalida após 5 erros)
+const codeAttemptsMap = new Map<string, RateBucket>()
+export const MAX_CODE_ATTEMPTS = 5
+
+export function recordFailedCodeAttempt(scopeKey: string): number {
+  const now = Date.now()
+  pruneExpiredBuckets(codeAttemptsMap, now)
+  const existing = codeAttemptsMap.get(scopeKey)
+  if (!existing || now - existing.windowStart > 15 * 60 * 1000) {
+    codeAttemptsMap.set(scopeKey, { windowStart: now, count: 1 })
+    return 1
+  }
+  existing.count += 1
+  return existing.count
+}
+
+export function clearFailedCodeAttempts(scopeKey: string): void {
+  codeAttemptsMap.delete(scopeKey)
 }
 
 export const rateLimitMiddleware: MiddlewareHandler<AppEnv> = async (c, next) => {
@@ -301,9 +334,6 @@ export const jwtAuthMiddleware: MiddlewareHandler<AppEnv> = async (c, next) => {
   }
   if (!token) {
     token = getCookie(c, 'jwt_token')
-  }
-  if (!token) {
-    token = c.req.query('token')
   }
 
   if (!token) {

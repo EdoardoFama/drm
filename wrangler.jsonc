@@ -27,5 +27,14 @@
   // ],
   "vars": {
     "JWT_EXPIRATION_SECONDS": "86400"
+  },
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "invocation_logs": true
+    }
   }
 }

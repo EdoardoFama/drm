@@ -1,17 +1,11 @@
 import { Hono } from 'hono'
 import { getCurrentCarro } from '../context'
+import { csvEscapeSafe } from '../security'
 import { round3, type AbastecimentoRow, type AppEnv, type LeituraKmRow, type TrocaJoinedRow } from '../types'
 
 export const exportImportRoutes = new Hono<AppEnv>()
 
-function csvEscape(v: string | number | null | undefined): string {
-  if (v == null) return ''
-  const s = String(v)
-  if (s.includes(',') || s.includes('"') || s.includes('\n')) {
-    return `"${s.replace(/"/g, '""')}"`
-  }
-  return s
-}
+const MAX_IMPORT_ITEMS = 2000
 
 exportImportRoutes.get('/export/csv', async (c) => {
   const carro = await getCurrentCarro(c)
@@ -37,15 +31,15 @@ exportImportRoutes.get('/export/csv', async (c) => {
       [
         t.tipo,
         t.data_troca,
-        csvEscape(t.peca_nome),
-        csvEscape(t.categoria_nome),
+        csvEscapeSafe(t.peca_nome),
+        csvEscapeSafe(t.categoria_nome),
         t.km ?? '',
         t.valor ?? 0,
         t.mao_de_obra ?? '',
         total,
-        csvEscape(t.fornecedor),
+        csvEscapeSafe(t.fornecedor),
         t.garantia_meses ?? '',
-        csvEscape(t.observacoes),
+        csvEscapeSafe(t.observacoes),
       ].join(',')
     )
   }
@@ -235,6 +229,18 @@ exportImportRoutes.post('/import/json', async (c) => {
       observacoes?: string | null
     }>
   }>()
+
+  if (
+    (payload.trocas?.length ?? 0) > MAX_IMPORT_ITEMS ||
+    (payload.abastecimentos?.length ?? 0) > MAX_IMPORT_ITEMS ||
+    (payload.leiturasKm?.length ?? 0) > MAX_IMPORT_ITEMS ||
+    (payload.problemas?.length ?? 0) > MAX_IMPORT_ITEMS
+  ) {
+    return c.json(
+      { error: `Limite máximo de ${MAX_IMPORT_ITEMS} itens por seção na importação.` },
+      400
+    )
+  }
 
   let trocasImportadas = 0
   let abastecimentosImportados = 0

@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { HTTPException } from 'hono/http-exception'
 import { jwtAuthMiddleware, rateLimitMiddleware } from './auth'
+import { logEvent, resolveAllowedCorsOrigin, securityHeadersMiddleware } from './security'
 import { alertasRoutes } from './routes/alertas'
 import { anexosRoutes } from './routes/anexos'
 import { authPublicRoutes } from './routes/auth'
@@ -18,10 +19,12 @@ import type { AppContext, AppEnv, UsuarioRow } from './types'
 
 const app = new Hono<AppEnv>()
 
+app.use('*', securityHeadersMiddleware)
+
 app.use(
   '/api/*',
   cors({
-    origin: (origin) => origin || '*',
+    origin: (origin, c) => resolveAllowedCorsOrigin(origin, c.req.url, c.env) || '',
     allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
     allowHeaders: ['Content-Type', 'Authorization', 'X-Vehicle-Id'],
     exposeHeaders: ['Set-Cookie', 'Authorization'],
@@ -44,7 +47,9 @@ const healthHandler = async (c: AppContext) => {
     response.database = row?.ok === 1 ? 'UP' : 'UNKNOWN'
   } catch (err) {
     response.database = 'DOWN'
-    response.dbError = err instanceof Error ? err.message : String(err)
+    logEvent('error', 'health_db_check_failed', {
+      message: err instanceof Error ? err.message : String(err),
+    })
   }
   return c.json(response)
 }
@@ -97,11 +102,12 @@ app.onError((err, c) => {
   if (err instanceof HTTPException) {
     return c.json({ error: err.message, status: err.status }, err.status)
   }
-  console.error('Erro interno no Worker:', err)
-  return c.json(
-    { error: err instanceof Error ? err.message : 'Erro interno do servidor', status: 500 },
-    500
-  )
+  logEvent('error', 'unhandled_worker_error', {
+    path: new URL(c.req.url).pathname,
+    method: c.req.method,
+    message: err instanceof Error ? err.message : String(err),
+  })
+  return c.json({ error: 'Erro interno do servidor', status: 500 }, 500)
 })
 
 // Fallback para Static Assets (SPA React compilado em dist/client)

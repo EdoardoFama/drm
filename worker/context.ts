@@ -6,7 +6,10 @@ import type { AppContext, CarroRow, TrocaJoinedRow } from './types'
  * Respeita o header X-Vehicle-Id (ou query ?carroId=) validando propriedade por usuário.
  */
 export async function getCurrentCarro(c: AppContext): Promise<CarroRow> {
-  const username = c.get('username') || 'delrey'
+  const username = c.get('username')
+  if (!username) {
+    throw new HTTPException(401, { message: 'Não autenticado' })
+  }
   const headerId = c.req.header('X-Vehicle-Id') || c.req.query('carroId')
 
   if (headerId && headerId.trim() !== '') {

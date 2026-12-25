@@ -1,6 +1,12 @@
 import { Hono } from 'hono'
 import { getCurrentCarro } from '../context'
-import { deleteBinaryFile, guessContentType, readBinaryFile, saveBinaryFile } from '../storage'
+import {
+  ALLOWED_ATTACHMENT_EXTENSIONS,
+  MAX_ATTACHMENT_BYTES,
+  sanitizeDownloadFilename,
+  validateUploadedFile,
+} from '../security'
+import { deleteBinaryFile, readBinaryFile, saveBinaryFile } from '../storage'
 import type { AnexoRow, AppEnv } from '../types'
 
 export const anexosRoutes = new Hono<AppEnv>()
@@ -17,8 +23,17 @@ function toAnexoDto(a: AnexoRow) {
 }
 
 anexosRoutes.get('/', async (c) => {
+  const carro = await getCurrentCarro(c)
   const trocaId = Number(c.req.query('trocaId'))
   if (!Number.isFinite(trocaId)) return c.json([])
+
+  const troca = await c.env.DB.prepare(`SELECT id, carro_id FROM troca WHERE id = ?`)
+    .bind(trocaId)
+    .first<{ id: number; carro_id: number }>()
+
+  if (!troca || troca.carro_id !== carro.id) {
+    return c.json({ error: 'Acesso negado à troca' }, 403)
+  }
 
   const { results } = await c.env.DB.prepare(
     `SELECT * FROM anexo WHERE troca_id = ? ORDER BY criado_em DESC, id DESC`
@@ -48,11 +63,13 @@ anexosRoutes.post('/', async (c) => {
     return c.json({ error: 'Acesso negado à troca' }, 403)
   }
 
-  const orig = file.name || 'arquivo'
-  const dotIdx = orig.lastIndexOf('.')
-  const ext = dotIdx >= 0 ? orig.slice(dotIdx) : ''
+  const validated = validateUploadedFile(file, ALLOWED_ATTACHMENT_EXTENSIONS, MAX_ATTACHMENT_BYTES)
+  if (!validated.ok) {
+    return c.json({ error: validated.error }, validated.status)
+  }
+
+  const { ext, safeName, contentType } = validated.value
   const key = `anexos/anexo-${crypto.randomUUID()}${ext}`
-  const contentType = file.type || guessContentType(orig)
 
   await saveBinaryFile(c.env, key, await file.arrayBuffer(), contentType)
 
@@ -61,7 +78,7 @@ anexosRoutes.post('/', async (c) => {
     `INSERT INTO anexo (troca_id, tipo, nome_arquivo, caminho, descricao, criado_em)
      VALUES (?, 'NOTA', ?, ?, ?, ?)`
   )
-    .bind(trocaId, orig, key, descricao, nowIso)
+    .bind(trocaId, safeName, key, descricao, nowIso)
     .run()
 
   const created = await c.env.DB.prepare(`SELECT * FROM anexo WHERE id = ?`)
@@ -93,7 +110,9 @@ anexosRoutes.get('/:id/download', async (c) => {
   return new Response(stored.data, {
     headers: {
       'Content-Type': stored.contentType,
-      'Content-Disposition': `inline; filename="${anexo.nome_arquivo.replace(/"/g, '')}"`,
+      'Content-Disposition': `inline; filename="${sanitizeDownloadFilename(anexo.nome_arquivo)}"`,
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'private, max-age=300',
     },
   })
 })

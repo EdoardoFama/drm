@@ -21,6 +21,7 @@ export interface Env {
   MAIL_PORT?: string
   MAIL_USERNAME?: string
   MAIL_PASSWORD?: string
+  CORS_ALLOWED_ORIGINS?: string
 }
 
 export interface UsuarioRow {

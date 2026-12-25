@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { getCurrentCarro } from '../context'
-import { deleteBinaryFile, guessContentType, readBinaryFile, saveBinaryFile } from '../storage'
+import { ALLOWED_IMAGE_EXTENSIONS, MAX_PHOTO_BYTES, validateUploadedFile } from '../security'
+import { deleteBinaryFile, readBinaryFile, saveBinaryFile } from '../storage'
 import type { AppEnv, CarroRow } from '../types'
 
 export const carroRoutes = new Hono<AppEnv>()
@@ -131,11 +132,13 @@ carroRoutes.post('/foto', async (c) => {
     return c.json({ error: 'Arquivo inválido' }, 400)
   }
 
-  const orig = file.name || 'foto.jpg'
-  const dotIdx = orig.lastIndexOf('.')
-  const ext = dotIdx >= 0 ? orig.slice(dotIdx) : '.jpg'
+  const validated = validateUploadedFile(file, ALLOWED_IMAGE_EXTENSIONS, MAX_PHOTO_BYTES)
+  if (!validated.ok) {
+    return c.json({ error: validated.error }, validated.status)
+  }
+
+  const { ext, contentType } = validated.value
   const key = `carros/carro-${carro.id}-${crypto.randomUUID()}${ext}`
-  const contentType = file.type || guessContentType(orig, 'image/jpeg')
 
   if (carro.foto_path) {
     await deleteBinaryFile(c.env, carro.foto_path)
@@ -159,7 +162,11 @@ carroRoutes.get('/foto', async (c) => {
   const stored = await readBinaryFile(c.env, carro.foto_path)
   if (!stored) return c.notFound()
   return new Response(stored.data, {
-    headers: { 'Content-Type': stored.contentType, 'Cache-Control': 'private, max-age=300' },
+    headers: {
+      'Content-Type': stored.contentType,
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'private, max-age=300',
+    },
   })
 })
 
@@ -178,6 +185,10 @@ carroRoutes.get('/:id/foto', async (c) => {
   if (!stored) return c.notFound()
 
   return new Response(stored.data, {
-    headers: { 'Content-Type': stored.contentType, 'Cache-Control': 'private, max-age=300' },
+    headers: {
+      'Content-Type': stored.contentType,
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'private, max-age=300',
+    },
   })
 })
