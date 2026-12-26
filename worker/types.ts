@@ -16,6 +16,8 @@ export interface Env {
   APP_TIGO_PASSWORD?: string
   APP_MONZA_USERNAME?: string
   APP_MONZA_PASSWORD?: string
+  APP_LUISPAULO_USERNAME?: string
+  APP_LUISPAULO_PASSWORD?: string
 
   MAIL_HOST?: string
   MAIL_PORT?: string

@@ -80,6 +80,7 @@ No **Cloudflare Dash → Workers & Pages → drm → Settings → Variables and 
 - `APP_KAIO_USERNAME` / `APP_KAIO_PASSWORD`
 - `APP_TIGO_USERNAME` / `APP_TIGO_PASSWORD`
 - `APP_MONZA_USERNAME` / `APP_MONZA_PASSWORD`
+- `APP_LUISPAULO_USERNAME` / `APP_LUISPAULO_PASSWORD`
 
 ### 6. Como Trazer os Dados Atuais da Render/Supabase
 1. No sistema antigo, entre no veículo desejado → menu **Dossiê Completo** → clique em **`⬇ JSON`** (baixa o arquivo `backup_manutencao.json`).

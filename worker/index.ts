@@ -78,9 +78,13 @@ app.get('/api/auth/me', async (c) => {
     if (user) {
       body.nome = user.nome
       body.email = user.email
+    } else if (username.toLowerCase() === 'luispaulo') {
+      body.nome = 'Luis Paulo'
     }
   } catch {
-    // Tabela usuario ainda não migrada ou conta legada
+    if (username.toLowerCase() === 'luispaulo') {
+      body.nome = 'Luis Paulo'
+    }
   }
   return c.json(body)
 })

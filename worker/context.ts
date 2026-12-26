@@ -36,12 +36,23 @@ export async function getCurrentCarro(c: AppContext): Promise<CarroRow> {
 
   if (first) return first
 
-  const defaultModelo = username.toLowerCase() === 'tigo5x' ? 'Tigo 5X' : 'Meu Carro'
+  const lowerUser = username.toLowerCase()
+  const isLuisPaulo = lowerUser === 'luispaulo'
+  const defaultModelo = isLuisPaulo
+    ? 'Hyundai HB20'
+    : lowerUser === 'tigo5x'
+      ? 'Tigo 5X'
+      : 'Meu Carro'
+  const defaultAno = isLuisPaulo ? 2015 : 2026
+  const defaultMotor = isLuisPaulo ? '1.0 12V Kappa / 1.6 16V Gamma Flex' : ''
+  const defaultObs = isLuisPaulo ? 'Hyundai HB20 2015 — Carro de Luis Paulo' : ''
+  const defaultTipo = isLuisPaulo ? 'HB20' : 'CARRO'
+
   const res = await c.env.DB.prepare(
     `INSERT INTO carro (modelo, ano, motor, versao, placa, km_atual, cor, observacoes, usuario, tipo_veiculo)
-     VALUES (?, 2026, '', '', '', 0, '', '', ?, 'CARRO')`
+     VALUES (?, ?, ?, '', '', 0, '', ?, ?, ?)`
   )
-    .bind(defaultModelo, username)
+    .bind(defaultModelo, defaultAno, defaultMotor, defaultObs, username, defaultTipo)
     .run()
 
   const created = await c.env.DB.prepare(`SELECT * FROM carro WHERE id = ?`)

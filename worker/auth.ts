@@ -180,6 +180,10 @@ function getLegacyUsers(env: Env): Array<{ user: string; pass: string }> {
     { user: env.APP_KAIO_USERNAME || 'kaiolucas', pass: env.APP_KAIO_PASSWORD || 'aecproblematica' },
     { user: env.APP_TIGO_USERNAME || 'tigo5x', pass: env.APP_TIGO_PASSWORD || 'tigo5x123' },
     { user: env.APP_MONZA_USERNAME || 'monza', pass: env.APP_MONZA_PASSWORD || 'monza123' },
+    {
+      user: env.APP_LUISPAULO_USERNAME || 'luispaulo',
+      pass: env.APP_LUISPAULO_PASSWORD || 'luispaulo123',
+    },
   ]
 }
 
@@ -203,7 +207,7 @@ export async function authenticateUser(
     return { status: 'invalid' }
   }
 
-  // 1. Contas legadas (delrey, kaiolucas, tigo5x, monza) com comparação em tempo constante
+  // 1. Contas legadas (delrey, kaiolucas, tigo5x, monza, luispaulo) com comparação em tempo constante
   const legacyMatch = getLegacyUsers(env).find(
     (u) => u.user.toLowerCase() === login.toLowerCase() && safeCompareStrings(u.pass, password)
   )

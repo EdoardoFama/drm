@@ -60,12 +60,18 @@ carroRoutes.post('/new', async (c) => {
   const kmAtual = req.kmAtual ?? 0
   const cor = req.cor ?? ''
   const observacoes = req.observacoes ?? ''
+  const requestedTipo = req.tipoVeiculo?.trim().toUpperCase()
+  const isHb20 = modelo.toLowerCase().includes('hb20')
   const tipo =
-    req.tipoVeiculo && req.tipoVeiculo.trim() !== ''
-      ? req.tipoVeiculo.toUpperCase()
+    requestedTipo && requestedTipo !== ''
+      ? requestedTipo === 'CARRO' && isHb20
+        ? 'HB20'
+        : requestedTipo
       : modelo.toLowerCase().includes('moto')
         ? 'MOTO'
-        : 'CARRO'
+        : isHb20
+          ? 'HB20'
+          : 'CARRO'
 
   const res = await c.env.DB.prepare(
     `INSERT INTO carro (modelo, ano, motor, versao, placa, km_atual, cor, observacoes, usuario, tipo_veiculo)
