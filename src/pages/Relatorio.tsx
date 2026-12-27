@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
 import type { Troca, HodometroResumo, CombustivelResumo, AlertaManutencao } from '../types'
 import LoadingState from '../components/LoadingState'
+import { downloadAuthenticatedFile } from '../utils/iosHelpers'
 
 function formatBRL(v: number) {
   return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -140,18 +141,30 @@ export default function Relatorio() {
           >
             {importing ? '⏳ Importando...' : '⬆ Importar JSON'}
           </button>
-          <a
-            href={`/api/export/csv${carro?.id ? `?carroId=${carro.id}` : ''}`}
+          <button
+            type="button"
+            onClick={() =>
+              downloadAuthenticatedFile(
+                `/api/export/csv${carro?.id ? `?carroId=${carro.id}` : ''}`,
+                'historico_manutencao.csv'
+              ).catch((err) => alert(err instanceof Error ? err.message : 'Erro ao exportar CSV.'))
+            }
             className="px-4 py-2 bg-[#16162a] border border-purple-900/30 text-gray-300 hover:text-white rounded-lg text-sm font-medium transition-colors"
           >
             ⬇ CSV
-          </a>
-          <a
-            href={`/api/export/json${carro?.id ? `?carroId=${carro.id}` : ''}`}
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              downloadAuthenticatedFile(
+                `/api/export/json${carro?.id ? `?carroId=${carro.id}` : ''}`,
+                'backup_manutencao.json'
+              ).catch((err) => alert(err instanceof Error ? err.message : 'Erro ao exportar JSON.'))
+            }
             className="px-4 py-2 bg-[#16162a] border border-purple-900/30 text-gray-300 hover:text-white rounded-lg text-sm font-medium transition-colors"
           >
             ⬇ JSON
-          </a>
+          </button>
           <button
             onClick={() => window.print()}
             className="px-5 py-2 bg-purple-600 hover:bg-purple-500 text-white rounded-lg text-sm font-medium transition-colors"

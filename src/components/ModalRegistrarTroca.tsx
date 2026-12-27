@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { api } from '../api/client'
+import { todayLocalISO } from '../utils/iosHelpers'
 
 interface ModalRegistrarTrocaProps {
   pecaId: number
@@ -20,7 +21,7 @@ export default function ModalRegistrarTroca({
   onSuccess,
 }: ModalRegistrarTrocaProps) {
   const [tipo, setTipo] = useState<'SERVICO' | 'COMPRA'>('SERVICO')
-  const [dataTroca, setDataTroca] = useState(new Date().toISOString().split('T')[0])
+  const [dataTroca, setDataTroca] = useState(todayLocalISO())
   const [km, setKm] = useState(carroKmAtual ? String(carroKmAtual) : '')
   const [valor, setValor] = useState('')
   const [maoDeObra, setMaoDeObra] = useState('')

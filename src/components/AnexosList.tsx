@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api/client'
 import type { Anexo } from '../types'
+import {
+  downloadAuthenticatedFile,
+  formatDatePtBR,
+  prepareImageForUpload,
+} from '../utils/iosHelpers'
 
 interface Props {
   trocaId: number
@@ -21,17 +26,26 @@ export default function AnexosList({ trocaId }: Props) {
   }, [expandido, trocaId])
 
   async function handleUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    if (!file) return
+    const rawFile = e.target.files?.[0]
+    if (!rawFile) return
     setEnviando(true)
     try {
+      const file = await prepareImageForUpload(rawFile)
       const novo = await api.uploadAnexo(trocaId, file) as Anexo
       setAnexos(prev => [novo, ...prev])
-    } catch {
-      alert('Erro ao enviar arquivo.')
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Erro ao enviar arquivo.')
     } finally {
       setEnviando(false)
       e.target.value = ''
+    }
+  }
+
+  async function handleDownload(anexo: Anexo) {
+    try {
+      await downloadAuthenticatedFile(`/api/anexos/${anexo.id}/download`, anexo.nomeArquivo || 'anexo')
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Erro ao baixar anexo.')
     }
   }
 
@@ -62,19 +76,18 @@ export default function AnexosList({ trocaId }: Props) {
 
           {anexos.map(a => (
             <div key={a.id} className="flex items-center gap-2 text-xs bg-[#0a0a12] rounded-lg px-3 py-2">
-              <a
-                href={`/api/anexos/${a.id}/download`}
-                target="_blank"
-                rel="noreferrer"
-                className="text-purple-400 hover:text-purple-300 flex-1 truncate"
+              <button
+                type="button"
+                onClick={() => handleDownload(a)}
+                className="text-left text-purple-400 hover:text-purple-300 flex-1 truncate"
               >
                 📄 {a.nomeArquivo}
-              </a>
-              <span className="text-gray-600">{new Date(a.criadoEm).toLocaleDateString('pt-BR')}</span>
+              </button>
+              <span className="text-gray-600 shrink-0">{formatDatePtBR(a.criadoEm)}</span>
               <button
                 type="button"
                 onClick={() => handleDelete(a.id)}
-                className="text-gray-600 hover:text-red-400 transition-colors"
+                className="text-gray-600 hover:text-red-400 transition-colors p-1"
               >
                 ✕
               </button>
@@ -83,7 +96,7 @@ export default function AnexosList({ trocaId }: Props) {
 
           <label className="inline-block cursor-pointer">
             <input type="file" className="hidden" onChange={handleUpload} disabled={enviando}
-              accept=".pdf,.jpg,.jpeg,.png,.webp" />
+              accept=".pdf,.jpg,.jpeg,.png,.webp,image/*" />
             <span className="text-xs text-purple-400 hover:text-purple-300 transition-colors inline-flex items-center gap-1">
               {enviando ? '⏳ Enviando...' : '➕ Adicionar (PDF, JPG, PNG)'}
             </span>

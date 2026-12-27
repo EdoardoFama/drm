@@ -2,14 +2,62 @@
 @tailwind components;
 @tailwind utilities;
 
-* {
-  font-family: 'Inter', system-ui, sans-serif;
+:root {
+  color-scheme: dark;
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+  --sar: env(safe-area-inset-right, 0px);
 }
 
+* {
+  font-family: 'Inter', system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
 body {
   background-color: #0a0a12;
   color: #f1f0f7;
   overflow-x: hidden;
+  -webkit-text-size-adjust: 100%;
+}
+
+/* Evita auto-zoom no iOS Safari ao focar inputs/selects/textareas com font-size < 16px */
+@media (max-width: 767px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* Normaliza inputs de data no iOS Safari para não estourarem a largura do card */
+input[type='date'],
+input[type='time'],
+input[type='datetime-local'] {
+  color-scheme: dark;
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  min-height: 2.5rem;
+}
+
+/* Utilitários de Safe Area (iPhone Notch / Dynamic Island / Home Indicator) */
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.pb-safe-4 {
+  padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+}
+.min-h-dvh-safe {
+  min-height: 100vh;
+  min-height: 100dvh;
 }
 
 /* Scrollbar estilizada moderna */

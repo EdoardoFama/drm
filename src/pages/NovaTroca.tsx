@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
 import type { Peca } from '../types'
+import { todayLocalISO } from '../utils/iosHelpers'
 
 export default function NovaTroca() {
   const navigate = useNavigate()
@@ -9,7 +10,7 @@ export default function NovaTroca() {
   const [loading, setLoading] = useState(false)
   const [form, setForm] = useState({
     pecaId: '',
-    dataTroca: new Date().toISOString().split('T')[0],
+    dataTroca: todayLocalISO(),
     km: '',
     valor: '',
     maoDeObra: '',

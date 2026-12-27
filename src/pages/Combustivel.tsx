@@ -3,6 +3,7 @@ import { api } from '../api/client'
 import type { Abastecimento, CombustivelResumo } from '../types'
 import LoadingState from '../components/LoadingState'
 import SuggestionInput from '../components/SuggestionInput'
+import { todayLocalISO } from '../utils/iosHelpers'
 
 interface SugestoesMemoria {
   litros: string[]
@@ -79,7 +80,7 @@ interface Form {
 }
 
 const emptyForm = (): Form => ({
-  data: new Date().toISOString().split('T')[0],
+  data: todayLocalISO(),
   km: '',
   kmAndados: '',
   litros: '',

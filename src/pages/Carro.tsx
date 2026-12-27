@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
 import DelReyIcon from '../components/DelReyIcon'
 import LoadingState from '../components/LoadingState'
+import { prepareImageForUpload } from '../utils/iosHelpers'
 
 interface CarroData {
   id: number
@@ -34,6 +35,8 @@ export default function Carro() {
   const [form, setForm] = useState<Partial<CarroData>>({})
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
+  const [fotoVersion, setFotoVersion] = useState(() => Date.now())
+  const [erroMsg, setErroMsg] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -51,20 +54,35 @@ export default function Carro() {
 
   async function handleSave() {
     setSaving(true)
-    const updated = await api.updateCarro(form) as CarroData
-    setCarro(updated)
-    setForm(updated)
-    setEditing(false)
-    setSaving(false)
+    setErroMsg(null)
+    try {
+      const updated = await api.updateCarro(form) as CarroData
+      setCarro(updated)
+      setForm(updated)
+      setEditing(false)
+    } catch (err) {
+      setErroMsg(err instanceof Error ? err.message : 'Erro ao salvar dados do veículo.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   async function handleFotoChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    if (!file) return
+    const rawFile = e.target.files?.[0]
+    if (!rawFile) return
     setUploading(true)
-    const updated = await api.uploadCarroFoto(file) as CarroData
-    setCarro(updated)
-    setUploading(false)
+    setErroMsg(null)
+    try {
+      const file = await prepareImageForUpload(rawFile)
+      const updated = await api.uploadCarroFoto(file) as CarroData
+      setCarro(updated)
+      setFotoVersion(Date.now())
+    } catch (err) {
+      setErroMsg(err instanceof Error ? err.message : 'Erro ao enviar foto. Tente uma imagem JPG/PNG.')
+    } finally {
+      setUploading(false)
+      e.target.value = ''
+    }
   }
 
   if (!carro) return <LoadingState message="Carregando dados do veículo..." subMessage="Buscando especificações, ano, modelo e hodômetro" />
@@ -105,12 +123,21 @@ export default function Carro() {
         )}
       </div>
 
+      {erroMsg && (
+        <div className="bg-red-500/10 border border-red-500/40 text-red-300 text-xs rounded-xl px-4 py-3 flex items-center justify-between gap-2">
+          <span>{erroMsg}</span>
+          <button type="button" onClick={() => setErroMsg(null)} className="text-red-300 hover:text-white px-1">
+            ✕
+          </button>
+        </div>
+      )}
+
       {/* Foto */}
       <div className="relative bg-[#16162a] border border-purple-900/30 rounded-2xl overflow-hidden">
         <div className="h-56 flex items-center justify-center bg-gradient-to-br from-purple-950/40 to-[#0d0d1a]">
           {carro.fotoUrl ? (
             <img
-              src={`${carro.fotoUrl}?t=${Date.now()}`}
+              src={`${carro.fotoUrl}?t=${fotoVersion}`}
               alt={carro.modelo || 'Veículo'}
               className="h-full w-full object-contain"
             />

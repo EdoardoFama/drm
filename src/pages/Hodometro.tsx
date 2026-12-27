@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../api/client'
 import type { HodometroResumo, LeituraKm } from '../types'
 import LoadingState from '../components/LoadingState'
+import { todayLocalISO } from '../utils/iosHelpers'
 
 const inputCls = 'w-full bg-[#0a0a12] border border-purple-900/40 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-purple-500 transition-colors'
 const labelCls = 'block text-xs text-gray-500 mb-1'
@@ -13,7 +14,7 @@ interface Form {
 }
 
 const emptyForm = (): Form => ({
-  data: new Date().toISOString().split('T')[0],
+  data: todayLocalISO(),
   km: '',
   observacoes: '',
 })

@@ -4,6 +4,7 @@ import type { Categoria, Peca, Troca } from '../types'
 import PecaCombobox from '../components/PecaCombobox'
 import AnexosList from '../components/AnexosList'
 import LoadingState from '../components/LoadingState'
+import { todayLocalISO } from '../utils/iosHelpers'
 
 function formatBRL(v: number) {
   return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -28,7 +29,7 @@ interface Form {
 
 const emptyForm = (): Form => ({
   pecaId: '',
-  dataTroca: new Date().toISOString().split('T')[0],
+  dataTroca: todayLocalISO(),
   km: '',
   valor: '',
   maoDeObra: '',

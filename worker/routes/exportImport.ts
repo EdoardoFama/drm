@@ -44,7 +44,7 @@ exportImportRoutes.get('/export/csv', async (c) => {
     )
   }
 
-  return new Response(lines.join('\n') + '\n', {
+  return new Response('\uFEFF' + lines.join('\n') + '\n', {
     headers: {
       'Content-Type': 'text/csv; charset=UTF-8',
       'Content-Disposition': 'attachment; filename="historico_manutencao.csv"',

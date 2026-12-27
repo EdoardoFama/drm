@@ -35,16 +35,20 @@ export default function PecaCombobox({ value, onChange, pecas, categorias, onNov
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, pecas])
 
-  // Fecha popovers ao clicar fora
+  // Fecha popovers ao clicar ou tocar fora (incl. iOS Safari)
   useEffect(() => {
-    function handler(e: MouseEvent) {
+    function handler(e: MouseEvent | TouchEvent) {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setModo('fechado')
         setBusca('')
       }
     }
     document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
+    document.addEventListener('touchstart', handler, { passive: true })
+    return () => {
+      document.removeEventListener('mousedown', handler)
+      document.removeEventListener('touchstart', handler)
+    }
   }, [])
 
   const filtradas = busca.trim()

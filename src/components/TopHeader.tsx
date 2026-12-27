@@ -100,39 +100,41 @@ export default function TopHeader({ carro, onOpenMobile }: TopHeaderProps) {
       </header>
 
       {/* HEADER NO MOBILE */}
-      <header className="md:hidden sticky top-0 z-20 h-14 bg-[#0c0c17]/95 backdrop-blur-md border-b border-purple-900/40 px-4 flex items-center justify-between">
-        <NavLink to="/" className="flex items-center gap-2">
-          <span className="text-lg">🏎️</span>
-          <span className="font-extrabold text-white text-base tracking-wider">
-            DR<span className="text-purple-400">M</span>
-          </span>
-        </NavLink>
+      <header className="md:hidden sticky top-0 z-20 pt-safe bg-[#0c0c17]/95 backdrop-blur-md border-b border-purple-900/40">
+        <div className="h-14 px-4 flex items-center justify-between gap-2">
+          <NavLink to="/" className="flex items-center gap-2 shrink-0">
+            <span className="text-lg">🏎️</span>
+            <span className="font-extrabold text-white text-base tracking-wider">
+              DR<span className="text-purple-400">M</span>
+            </span>
+          </NavLink>
 
-        <div className="flex items-center gap-2">
-          {!isInstalled && (
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+            {!isInstalled && (
+              <button
+                onClick={handleInstallClick}
+                className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold shadow-sm shadow-purple-950/40 transition-colors shrink-0"
+                title="Instalar aplicativo no celular"
+              >
+                <span>📲</span>
+                <span>App</span>
+              </button>
+            )}
+
+            <span className="text-xs text-purple-300 bg-purple-950/60 border border-purple-800/40 px-2 py-1 rounded-md font-medium truncate max-w-[96px] sm:max-w-[140px]">
+              {current.title}
+            </span>
+
             <button
-              onClick={handleInstallClick}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold shadow-sm shadow-purple-950/40 transition-colors"
-              title="Instalar aplicativo no celular"
+              onClick={onOpenMobile}
+              className="w-9 h-9 flex flex-col justify-center items-center rounded-lg bg-white/5 hover:bg-white/10 border border-purple-800/30 transition-colors shrink-0"
+              aria-label="Abrir menu"
             >
-              <span>📲</span>
-              <span>App</span>
+              <span className="block w-4 h-0.5 bg-gray-200" />
+              <span className="block w-4 h-0.5 bg-gray-200 mt-1" />
+              <span className="block w-4 h-0.5 bg-gray-200 mt-1" />
             </button>
-          )}
-
-          <span className="text-xs text-purple-300 bg-purple-950/60 border border-purple-800/40 px-2 py-1 rounded-md font-medium truncate max-w-[100px]">
-            {current.title}
-          </span>
-
-          <button
-            onClick={onOpenMobile}
-            className="w-9 h-9 flex flex-col justify-center items-center rounded-lg bg-white/5 hover:bg-white/10 border border-purple-800/30 transition-colors"
-            aria-label="Abrir menu"
-          >
-            <span className="block w-4 h-0.5 bg-gray-200" />
-            <span className="block w-4 h-0.5 bg-gray-200 mt-1" />
-            <span className="block w-4 h-0.5 bg-gray-200 mt-1" />
-          </button>
+          </div>
         </div>
       </header>
 

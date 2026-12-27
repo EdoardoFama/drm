@@ -83,15 +83,18 @@ export default function Sidebar({ carro, mobileOpen, onClose }: SidebarProps) {
     onClose()
   }, [location.pathname])
 
-  // Bloqueia scroll do body no mobile quando aberto
+  // Bloqueia scroll do body no mobile (incl. iOS Safari) quando aberto
   useEffect(() => {
     if (mobileOpen) {
       document.body.style.overflow = 'hidden'
+      document.documentElement.style.overflow = 'hidden'
     } else {
       document.body.style.overflow = ''
+      document.documentElement.style.overflow = ''
     }
     return () => {
       document.body.style.overflow = ''
+      document.documentElement.style.overflow = ''
     }
   }, [mobileOpen])
 
@@ -119,7 +122,7 @@ export default function Sidebar({ carro, mobileOpen, onClose }: SidebarProps) {
   }
 
   const renderNavList = () => (
-    <div className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
+    <div className="flex-1 overflow-y-auto overscroll-contain px-3 py-4 space-y-6">
       {navGroups.map((group) => (
         <div key={group.title} className="space-y-1">
           <p className="px-3 text-[11px] font-bold uppercase tracking-wider text-purple-300/50">
@@ -163,7 +166,7 @@ export default function Sidebar({ carro, mobileOpen, onClose }: SidebarProps) {
   )
 
   const renderHeader = (isMobile = false) => (
-    <div className="p-4 border-b border-purple-900/30 shrink-0">
+    <div className={`p-4 border-b border-purple-900/30 shrink-0 ${isMobile ? 'pt-safe' : ''}`}>
       <div className="flex items-center justify-between">
         <NavLink to="/" className="flex items-center gap-2.5 group">
           <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-purple-600 to-indigo-700 flex items-center justify-center shadow-lg shadow-purple-900/30 group-hover:scale-105 transition-transform">
@@ -218,8 +221,8 @@ export default function Sidebar({ carro, mobileOpen, onClose }: SidebarProps) {
     </div>
   )
 
-  const renderFooter = () => (
-    <div className="p-3 border-t border-purple-900/30 shrink-0 space-y-1.5 bg-[#0a0a14]">
+  const renderFooter = (isMobile = false) => (
+    <div className={`p-3 border-t border-purple-900/30 shrink-0 space-y-1.5 bg-[#0a0a14] ${isMobile ? 'pb-safe-4' : ''}`}>
       {!isInstalled && (
         <button
           onClick={handleInstallClick}
@@ -269,13 +272,13 @@ export default function Sidebar({ carro, mobileOpen, onClose }: SidebarProps) {
 
       {/* DRAWER MOBILE */}
       <aside
-        className={`fixed inset-y-0 left-0 w-72 bg-[#0c0c17] border-r border-purple-900/40 z-50 md:hidden flex flex-col transition-transform duration-300 ease-out select-none ${
+        className={`fixed inset-y-0 left-0 w-72 max-w-[85vw] h-[100dvh] bg-[#0c0c17] border-r border-purple-900/40 z-50 md:hidden flex flex-col overscroll-contain transition-transform duration-300 ease-out select-none ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         {renderHeader(true)}
         {renderNavList()}
-        {renderFooter()}
+        {renderFooter(true)}
       </aside>
 
       {showInstallModal && (

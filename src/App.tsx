@@ -88,7 +88,7 @@ function Layout() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0a0a12] text-gray-100 flex flex-col md:flex-row">
+    <div className="min-h-dvh-safe bg-[#0a0a12] text-gray-100 flex flex-col md:flex-row">
       {/* Sidebar Desktop e Drawer Mobile */}
       <Sidebar
         carro={carro}
@@ -97,12 +97,12 @@ function Layout() {
       />
 
       {/* Área Principal de Conteúdo */}
-      <div className="flex-1 min-w-0 md:pl-64 xl:pl-72 flex flex-col min-h-screen">
+      <div className="flex-1 min-w-0 md:pl-64 xl:pl-72 flex flex-col min-h-dvh-safe">
         <TopHeader
           carro={carro}
           onOpenMobile={() => setMobileOpen(true)}
         />
-        <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 animate-fadeIn">
+        <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 pb-safe-4 animate-fadeIn">
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/compras" element={<Compras />} />
