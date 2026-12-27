@@ -5,14 +5,18 @@ import {
   clearFailedCodeAttempts,
   generateJwtToken,
   getJwtExpirationSeconds,
+  getLegacyUserRecord,
   hashPassword,
   isLegacyUsername,
   MAX_CODE_ATTEMPTS,
   recordFailedCodeAttempt,
+  verifyPassword,
 } from '../auth'
+import { processDailyAlertEmails } from '../cronAlerts'
 import {
   enviarCodigoRecuperacaoSenha,
   enviarCodigoVerificacao,
+  isMailConfigured,
   MailNotConfiguredError,
 } from '../email'
 import { logEvent, safeCompareStrings } from '../security'
@@ -29,9 +33,9 @@ function gerarCodigo6Digitos(): string {
   return String((arr[0] % 900000) + 100000)
 }
 
-async function issueAuthSession(c: AppContext, username: string) {
-  const token = await generateJwtToken(username, c.env)
-  const expiresIn = getJwtExpirationSeconds(c.env)
+async function issueAuthSession(c: AppContext, username: string, manterConectado = true) {
+  const expiresIn = getJwtExpirationSeconds(c.env, manterConectado)
+  const token = await generateJwtToken(username, c.env, expiresIn)
   const isSecure = new URL(c.req.url).protocol === 'https:'
 
   setCookie(c, 'jwt_token', token, {
@@ -50,18 +54,23 @@ export const authPublicRoutes = new Hono<AppEnv>()
 async function handleLogin(c: AppContext) {
   let username = ''
   let password = ''
+  let manterConectado = true
 
   const contentType = c.req.header('Content-Type') || ''
   if (contentType.includes('application/json')) {
     const body = await c.req
-      .json<{ username?: string; password?: string }>()
-      .catch((): { username?: string; password?: string } => ({}))
+      .json<{ username?: string; password?: string; manterConectado?: boolean }>()
+      .catch((): { username?: string; password?: string; manterConectado?: boolean } => ({}))
     username = body.username || ''
     password = body.password || ''
+    if (body.manterConectado === false) manterConectado = false
   } else {
     const body = await c.req.parseBody()
     username = typeof body['username'] === 'string' ? body['username'] : ''
     password = typeof body['password'] === 'string' ? body['password'] : ''
+    if (body['manterConectado'] === 'false' || body['manterConectado'] === '0') {
+      manterConectado = false
+    }
   }
 
   const result = await authenticateUser(username, password, c.env)
@@ -81,7 +90,7 @@ async function handleLogin(c: AppContext) {
     return c.json({ error: 'Usuário ou senha incorretos' }, 401)
   }
 
-  const { token, expiresIn } = await issueAuthSession(c, result.username)
+  const { token, expiresIn } = await issueAuthSession(c, result.username, manterConectado)
   return c.json({
     status: 'ok',
     token,
@@ -469,4 +478,191 @@ authPublicRoutes.post('/auth/reset-password', async (c) => {
     status: 'ok',
     message: 'Senha atualizada com sucesso! Agora você já pode entrar.',
   })
+})
+
+export const authProtectedRoutes = new Hono<AppEnv>()
+
+authProtectedRoutes.get('/me', async (c) => {
+  const username = c.get('username')
+  const body: Record<string, unknown> = {
+    authenticated: true,
+    username,
+    nome: username.toLowerCase() === 'luispaulo' ? 'Luis Paulo' : username,
+    email: '',
+    receberAlertasEmail: true,
+    mailConfigured: isMailConfigured(c.env),
+  }
+
+  try {
+    const user = await c.env.DB.prepare(
+      `SELECT nome, email, COALESCE(receber_alertas_email, 1) AS receber_alertas_email
+       FROM usuario WHERE LOWER(username) = LOWER(?) LIMIT 1`
+    )
+      .bind(username)
+      .first<{ nome: string; email: string; receber_alertas_email: number }>()
+    if (user) {
+      body.nome = user.nome
+      body.email = user.email
+      body.receberAlertasEmail = Boolean(user.receber_alertas_email)
+    }
+  } catch {
+    // fallback caso coluna ainda não exista localmente
+    const user = await c.env.DB.prepare(
+      `SELECT nome, email FROM usuario WHERE LOWER(username) = LOWER(?) LIMIT 1`
+    )
+      .bind(username)
+      .first<{ nome: string; email: string }>()
+      .catch(() => null)
+    if (user) {
+      body.nome = user.nome
+      body.email = user.email
+    }
+  }
+
+  return c.json(body)
+})
+
+authProtectedRoutes.put('/profile', async (c) => {
+  const username = c.get('username')
+  const req = await c.req
+    .json<{ nome?: string; email?: string; receberAlertasEmail?: boolean }>()
+    .catch((): { nome?: string; email?: string; receberAlertasEmail?: boolean } => ({}))
+
+  const nome = (req.nome || '').trim()
+  const email = (req.email || '').trim().toLowerCase()
+  const receber = req.receberAlertasEmail === false ? 0 : 1
+
+  if (nome.length < 2) {
+    return c.json({ error: 'Informe seu nome (mínimo 2 caracteres).' }, 400)
+  }
+  if (email && !EMAIL_PATTERN.test(email)) {
+    return c.json({ error: 'Informe um e-mail válido.' }, 400)
+  }
+
+  if (email) {
+    const dupEmail = await c.env.DB.prepare(
+      `SELECT id, username FROM usuario WHERE LOWER(email) = LOWER(?) AND LOWER(username) <> LOWER(?) LIMIT 1`
+    )
+      .bind(email, username)
+      .first<{ id: number; username: string }>()
+    if (dupEmail) {
+      return c.json({ error: 'Este e-mail já está vinculado a outra conta.' }, 409)
+    }
+  }
+
+  const existente = await c.env.DB.prepare(
+    `SELECT * FROM usuario WHERE LOWER(username) = LOWER(?) LIMIT 1`
+  )
+    .bind(username)
+    .first<UsuarioRow>()
+
+  if (existente) {
+    const novoEmail = email || existente.email
+    await c.env.DB.prepare(
+      `UPDATE usuario SET nome = ?, email = ?, receber_alertas_email = ? WHERE id = ?`
+    )
+      .bind(nome, novoEmail, receber, existente.id)
+      .run()
+  } else {
+    if (!email) {
+      return c.json({ error: 'Informe um e-mail para salvar seu perfil.' }, 400)
+    }
+    const legacy = getLegacyUserRecord(username, c.env)
+    if (!legacy) {
+      return c.json({ error: 'Conta não encontrada.' }, 404)
+    }
+    const passHash = await hashPassword(legacy.pass)
+    await c.env.DB.prepare(
+      `INSERT INTO usuario (nome, username, email, password_hash, email_verificado, receber_alertas_email)
+       VALUES (?, ?, ?, ?, 1, ?)`
+    )
+      .bind(nome, legacy.user, email, passHash, receber)
+      .run()
+  }
+
+  return c.json({
+    status: 'ok',
+    message: 'Perfil atualizado com sucesso!',
+    nome,
+    email,
+    receberAlertasEmail: Boolean(receber),
+  })
+})
+
+authProtectedRoutes.put('/password', async (c) => {
+  const username = c.get('username')
+  const req = await c.req
+    .json<{ senhaAtual?: string; novaSenha?: string }>()
+    .catch((): { senhaAtual?: string; novaSenha?: string } => ({}))
+
+  const senhaAtual = req.senhaAtual || ''
+  const novaSenha = req.novaSenha || ''
+
+  if (!senhaAtual) {
+    return c.json({ error: 'Informe sua senha atual.' }, 400)
+  }
+  if (novaSenha.length < 6) {
+    return c.json({ error: 'A nova senha deve ter pelo menos 6 caracteres.' }, 400)
+  }
+
+  const existente = await c.env.DB.prepare(
+    `SELECT * FROM usuario WHERE LOWER(username) = LOWER(?) LIMIT 1`
+  )
+    .bind(username)
+    .first<UsuarioRow>()
+
+  if (existente) {
+    const ok = await verifyPassword(senhaAtual, existente.password_hash)
+    if (!ok) {
+      return c.json({ error: 'A senha atual está incorreta.' }, 400)
+    }
+    const novoHash = await hashPassword(novaSenha)
+    await c.env.DB.prepare(`UPDATE usuario SET password_hash = ? WHERE id = ?`)
+      .bind(novoHash, existente.id)
+      .run()
+  } else {
+    const legacy = getLegacyUserRecord(username, c.env)
+    if (!legacy || !safeCompareStrings(legacy.pass, senhaAtual)) {
+      return c.json({ error: 'A senha atual está incorreta.' }, 400)
+    }
+    const novoHash = await hashPassword(novaSenha)
+    const placeholderEmail = `${legacy.user.toLowerCase()}@perfil.drm.local`
+    await c.env.DB.prepare(
+      `INSERT INTO usuario (nome, username, email, password_hash, email_verificado, receber_alertas_email)
+       VALUES (?, ?, ?, ?, 1, 0)`
+    )
+      .bind(legacy.user, legacy.user, placeholderEmail, novoHash)
+      .run()
+  }
+
+  return c.json({ status: 'ok', message: 'Senha alterada com sucesso!' })
+})
+
+authProtectedRoutes.post('/test-alert-email', async (c) => {
+  const username = c.get('username')
+  try {
+    const res = await processDailyAlertEmails(c.env, {
+      targetUsername: username,
+      forceSend: true,
+    })
+    if (res.enviados === 0) {
+      return c.json({
+        status: 'no_alerts',
+        message:
+          'Tudo em dia! Não há revisões ou documentos vencidos/próximos para enviar no momento (ou cadastre seu e-mail acima primeiro).',
+      })
+    }
+    return c.json({
+      status: 'sent',
+      message: `Resumo enviado com sucesso com ${res.totalAlertas} alerta(s)!`,
+    })
+  } catch (err) {
+    if (err instanceof MailNotConfiguredError) {
+      return c.json({ error: err.message }, 503)
+    }
+    return c.json(
+      { error: err instanceof Error ? err.message : 'Erro ao enviar e-mail de teste.' },
+      500
+    )
+  }
 })

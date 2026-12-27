@@ -1,33 +1,44 @@
-import { useState, useEffect } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import Sidebar from './components/Sidebar'
 import TopHeader from './components/TopHeader'
+import MobileBottomNav from './components/MobileBottomNav'
+import LoadingState from './components/LoadingState'
 import { api } from './api/client'
-import Dashboard from './pages/Dashboard'
-import Compras from './pages/Compras'
-import Servicos from './pages/Servicos'
-import Pecas from './pages/Pecas'
-import PecaDetalhe from './pages/PecaDetalhe'
-import Login from './pages/Login'
-import Cadastro from './pages/Cadastro'
-import RecuperarSenha from './pages/RecuperarSenha'
-import Carro from './pages/Carro'
-import Alertas from './pages/Alertas'
-import Garantia from './pages/Garantia'
-import Timeline from './pages/Timeline'
-import Hodometro from './pages/Hodometro'
-import Combustivel from './pages/Combustivel'
-import Projecao from './pages/Projecao'
-import Problemas from './pages/Problemas'
-import Relatorio from './pages/Relatorio'
-import Glossario from './pages/Glossario'
-import SelectVehicle from './pages/SelectVehicle'
+
+// Code-splitting por rota (React.lazy) para abertura rápida no 4G / PWA
+const Dashboard = lazy(() => import('./pages/Dashboard'))
+const Compras = lazy(() => import('./pages/Compras'))
+const Servicos = lazy(() => import('./pages/Servicos'))
+const Pecas = lazy(() => import('./pages/Pecas'))
+const PecaDetalhe = lazy(() => import('./pages/PecaDetalhe'))
+const Login = lazy(() => import('./pages/Login'))
+const Cadastro = lazy(() => import('./pages/Cadastro'))
+const RecuperarSenha = lazy(() => import('./pages/RecuperarSenha'))
+const Carro = lazy(() => import('./pages/Carro'))
+const Alertas = lazy(() => import('./pages/Alertas'))
+const Garantia = lazy(() => import('./pages/Garantia'))
+const Timeline = lazy(() => import('./pages/Timeline'))
+const Hodometro = lazy(() => import('./pages/Hodometro'))
+const Combustivel = lazy(() => import('./pages/Combustivel'))
+const Projecao = lazy(() => import('./pages/Projecao'))
+const Problemas = lazy(() => import('./pages/Problemas'))
+const Documentos = lazy(() => import('./pages/Documentos'))
+const Conta = lazy(() => import('./pages/Conta'))
+const Relatorio = lazy(() => import('./pages/Relatorio'))
+const Glossario = lazy(() => import('./pages/Glossario'))
+const SelectVehicle = lazy(() => import('./pages/SelectVehicle'))
 
 interface CarroInfo {
   modelo?: string
   ano?: number
   placa?: string
   kmAtual?: number
+  tipoVeiculo?: string
+}
+
+function PageFallback() {
+  return <LoadingState message="Carregando..." subMessage="Preparando tela" />
 }
 
 function Layout() {
@@ -43,11 +54,11 @@ function Layout() {
     }
   })
 
-  // Carrega informações do carro selecionado
-  useEffect(() => {
+  const refreshCarro = useCallback(() => {
     const vehicleId = localStorage.getItem('vehicle_id')
     if (token && vehicleId) {
-      api.getCarro()
+      api
+        .getCarro()
         .then((data: unknown) => {
           const c = data as CarroInfo
           if (c && c.modelo) {
@@ -57,21 +68,37 @@ function Layout() {
         })
         .catch(() => {})
     }
-  }, [token, pathname])
+  }, [token])
+
+  useEffect(() => {
+    refreshCarro()
+  }, [refreshCarro, pathname])
 
   if (pathname === '/login') {
     if (token) return <Navigate to="/" replace />
-    return <Login />
+    return (
+      <Suspense fallback={<PageFallback />}>
+        <Login />
+      </Suspense>
+    )
   }
 
   if (pathname === '/cadastro') {
     if (token) return <Navigate to="/" replace />
-    return <Cadastro />
+    return (
+      <Suspense fallback={<PageFallback />}>
+        <Cadastro />
+      </Suspense>
+    )
   }
 
   if (pathname === '/recuperar-senha') {
     if (token) return <Navigate to="/" replace />
-    return <RecuperarSenha />
+    return (
+      <Suspense fallback={<PageFallback />}>
+        <RecuperarSenha />
+      </Suspense>
+    )
   }
 
   if (!token) {
@@ -79,12 +106,16 @@ function Layout() {
   }
 
   const vehicleId = localStorage.getItem('vehicle_id')
-  if (!vehicleId && pathname !== '/select-vehicle') {
+  if (!vehicleId && pathname !== '/select-vehicle' && pathname !== '/conta') {
     return <Navigate to="/select-vehicle" replace />
   }
 
   if (pathname === '/select-vehicle') {
-    return <SelectVehicle />
+    return (
+      <Suspense fallback={<PageFallback />}>
+        <SelectVehicle />
+      </Suspense>
+    )
   }
 
   return (
@@ -102,27 +133,34 @@ function Layout() {
           carro={carro}
           onOpenMobile={() => setMobileOpen(true)}
         />
-        <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 pb-safe-4 animate-fadeIn">
-          <Routes>
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/compras" element={<Compras />} />
-            <Route path="/servicos" element={<Servicos />} />
-            <Route path="/pecas" element={<Pecas />} />
-            <Route path="/pecas/:id" element={<PecaDetalhe />} />
-            <Route path="/carro" element={<Carro />} />
-            <Route path="/alertas" element={<Alertas />} />
-            <Route path="/garantia" element={<Garantia />} />
-            <Route path="/timeline" element={<Timeline />} />
-            <Route path="/hodometro" element={<Hodometro />} />
-            <Route path="/combustivel" element={<Combustivel />} />
-            <Route path="/projecao" element={<Projecao />} />
-            <Route path="/problemas" element={<Problemas />} />
-            <Route path="/relatorio" element={<Relatorio />} />
-            <Route path="/glossario" element={<Glossario />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+        <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-24 md:py-8 animate-fadeIn">
+          <Suspense fallback={<PageFallback />}>
+            <Routes>
+              <Route path="/" element={<Dashboard />} />
+              <Route path="/compras" element={<Compras />} />
+              <Route path="/servicos" element={<Servicos />} />
+              <Route path="/pecas" element={<Pecas />} />
+              <Route path="/pecas/:id" element={<PecaDetalhe />} />
+              <Route path="/carro" element={<Carro />} />
+              <Route path="/alertas" element={<Alertas />} />
+              <Route path="/garantia" element={<Garantia />} />
+              <Route path="/timeline" element={<Timeline />} />
+              <Route path="/hodometro" element={<Hodometro />} />
+              <Route path="/combustivel" element={<Combustivel />} />
+              <Route path="/projecao" element={<Projecao />} />
+              <Route path="/problemas" element={<Problemas />} />
+              <Route path="/documentos" element={<Documentos />} />
+              <Route path="/conta" element={<Conta />} />
+              <Route path="/relatorio" element={<Relatorio />} />
+              <Route path="/glossario" element={<Glossario />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </Suspense>
         </main>
       </div>
+
+      {/* Barra inferior rápida no celular + Botão central + */}
+      {vehicleId && <MobileBottomNav onVehicleUpdated={refreshCarro} />}
     </div>
   )
 }

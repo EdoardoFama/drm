@@ -1,5 +1,5 @@
 import { Hono } from 'hono'
-import { getCurrentCarro } from '../context'
+import { getCurrentCarro, syncCarroKmIfHigher } from '../context'
 import { deleteBinaryFile } from '../storage'
 import { todayISO, type AppEnv, type TrocaJoinedRow } from '../types'
 
@@ -84,11 +84,7 @@ trocasRoutes.post('/', async (c) => {
     .bind(carro.id, req.pecaId, tipo, dataTroca, km, valor, maoDeObra, fornecedor, garantiaMeses, observacoes)
     .run()
 
-  if (km != null && (carro.km_atual == null || km > carro.km_atual)) {
-    await c.env.DB.prepare(`UPDATE carro SET km_atual = ? WHERE id = ?`)
-      .bind(km, carro.id)
-      .run()
-  }
+  await syncCarroKmIfHigher(c.env.DB, carro.id, km)
 
   const created = await c.env.DB.prepare(
     `SELECT t.*, p.nome AS peca_nome, cp.nome AS categoria_nome
@@ -144,6 +140,8 @@ trocasRoutes.put('/:id', async (c) => {
   )
     .bind(pecaId, tipo, dataTroca, km, valor, maoDeObra, fornecedor, garantiaMeses, observacoes, id)
     .run()
+
+  await syncCarroKmIfHigher(c.env.DB, carro.id, km)
 
   const updated = await c.env.DB.prepare(
     `SELECT t.*, p.nome AS peca_nome, cp.nome AS categoria_nome

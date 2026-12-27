@@ -125,15 +125,24 @@ async function getCryptoKey(secret: string): Promise<CryptoKey> {
   )
 }
 
-export function getJwtExpirationSeconds(env: Env): number {
+export function getJwtExpirationSeconds(env: Env, manterConectado = true): number {
+  if (!manterConectado) return 86400 // 24 horas
   const parsed = Number(env.JWT_EXPIRATION_SECONDS)
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : 86400
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 2592000 // 30 dias padrão
 }
 
-export async function generateJwtToken(username: string, env: Env): Promise<string> {
+export async function generateJwtToken(
+  username: string,
+  env: Env,
+  expiresInSeconds?: number
+): Promise<string> {
   const secret = env.JWT_SECRET || DEFAULT_SECRET
   const now = Math.floor(Date.now() / 1000)
-  const exp = now + getJwtExpirationSeconds(env)
+  const ttl =
+    expiresInSeconds && Number.isFinite(expiresInSeconds) && expiresInSeconds > 0
+      ? expiresInSeconds
+      : getJwtExpirationSeconds(env, true)
+  const exp = now + ttl
 
   const enc = new TextEncoder()
   const header = base64UrlEncode(enc.encode(JSON.stringify({ alg: 'HS256', typ: 'JWT' })))
@@ -192,6 +201,14 @@ export function isLegacyUsername(username: string, env: Env): boolean {
   return getLegacyUsers(env).some((u) => u.user.toLowerCase() === norm)
 }
 
+export function getLegacyUserRecord(
+  username: string,
+  env: Env
+): { user: string; pass: string } | undefined {
+  const norm = username.trim().toLowerCase()
+  return getLegacyUsers(env).find((u) => u.user.toLowerCase() === norm)
+}
+
 export type AuthResult =
   | { status: 'ok'; username: string }
   | { status: 'unverified'; email: string }
@@ -207,15 +224,7 @@ export async function authenticateUser(
     return { status: 'invalid' }
   }
 
-  // 1. Contas legadas (delrey, kaiolucas, tigo5x, monza, luispaulo) com comparação em tempo constante
-  const legacyMatch = getLegacyUsers(env).find(
-    (u) => u.user.toLowerCase() === login.toLowerCase() && safeCompareStrings(u.pass, password)
-  )
-  if (legacyMatch) {
-    return { status: 'ok', username: legacyMatch.user }
-  }
-
-  // 2. Contas cadastradas via e-mail no banco D1 (tabela usuario)
+  // 1. Prioriza registro na tabela usuario (permite que contas legadas alterem senha/e-mail em Minha Conta)
   try {
     const user = await env.DB.prepare(
       `SELECT * FROM usuario WHERE LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?) LIMIT 1`
@@ -223,24 +232,29 @@ export async function authenticateUser(
       .bind(login, login)
       .first<UsuarioRow>()
 
-    if (!user) {
-      return { status: 'invalid' }
+    if (user) {
+      const validPass = await verifyPassword(password, user.password_hash)
+      if (!validPass) {
+        return { status: 'invalid' }
+      }
+      if (!user.email_verificado) {
+        return { status: 'unverified', email: user.email }
+      }
+      return { status: 'ok', username: user.username }
     }
-
-    const validPass = await verifyPassword(password, user.password_hash)
-    if (!validPass) {
-      return { status: 'invalid' }
-    }
-
-    if (!user.email_verificado) {
-      return { status: 'unverified', email: user.email }
-    }
-
-    return { status: 'ok', username: user.username }
   } catch (err) {
     console.error('Erro ao consultar tabela usuario no D1:', err)
-    return { status: 'invalid' }
   }
+
+  // 2. Fallback para contas legadas que ainda não customizaram perfil/senha no banco
+  const legacyMatch = getLegacyUsers(env).find(
+    (u) => u.user.toLowerCase() === login.toLowerCase() && safeCompareStrings(u.pass, password)
+  )
+  if (legacyMatch) {
+    return { status: 'ok', username: legacyMatch.user }
+  }
+
+  return { status: 'invalid' }
 }
 
 // Rate limiter simples por isolate (compatível com RateLimitingFilter do Java)

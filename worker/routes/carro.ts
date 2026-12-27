@@ -198,3 +198,58 @@ carroRoutes.get('/:id/foto', async (c) => {
     },
   })
 })
+
+carroRoutes.delete('/:id', async (c) => {
+  const username = c.get('username')
+  const id = Number(c.req.param('id'))
+
+  if (!Number.isFinite(id) || id <= 0) {
+    return c.json({ error: 'ID de veículo inválido.' }, 400)
+  }
+
+  const carro = await c.env.DB.prepare(`SELECT * FROM carro WHERE id = ?`)
+    .bind(id)
+    .first<CarroRow>()
+
+  if (!carro || carro.usuario.toLowerCase() !== username.toLowerCase()) {
+    return c.json({ error: 'Veículo não encontrado ou não pertence a esta conta.' }, 404)
+  }
+
+  // Remove foto do veículo e anexos binários das trocas deste veículo
+  if (carro.foto_path) {
+    await deleteBinaryFile(c.env, carro.foto_path).catch(() => {})
+  }
+
+  const { results: anexos } = await c.env.DB.prepare(
+    `SELECT a.caminho FROM anexo a
+     JOIN troca t ON t.id = a.troca_id
+     WHERE t.carro_id = ?`
+  )
+    .bind(id)
+    .all<{ caminho: string }>()
+
+  for (const ax of anexos) {
+    await deleteBinaryFile(c.env, ax.caminho).catch(() => {})
+  }
+
+  // Limpeza em cascata segura de todos os registros dependentes
+  await c.env.DB.prepare(
+    `DELETE FROM anexo WHERE troca_id IN (SELECT id FROM troca WHERE carro_id = ?)`
+  )
+    .bind(id)
+    .run()
+  await c.env.DB.prepare(
+    `DELETE FROM problema_peca_suspeita WHERE problema_id IN (SELECT id FROM problema WHERE carro_id = ?)`
+  )
+    .bind(id)
+    .run()
+  await c.env.DB.prepare(`DELETE FROM problema WHERE carro_id = ?`).bind(id).run()
+  await c.env.DB.prepare(`DELETE FROM troca WHERE carro_id = ?`).bind(id).run()
+  await c.env.DB.prepare(`DELETE FROM abastecimento WHERE carro_id = ?`).bind(id).run()
+  await c.env.DB.prepare(`DELETE FROM leitura_km WHERE carro_id = ?`).bind(id).run()
+  await c.env.DB.prepare(`DELETE FROM despesa_fixa WHERE carro_id = ?`).bind(id).run().catch(() => {})
+  await c.env.DB.prepare(`DELETE FROM notificacao_alerta_log WHERE carro_id = ?`).bind(id).run().catch(() => {})
+  await c.env.DB.prepare(`DELETE FROM carro WHERE id = ?`).bind(id).run()
+
+  return c.body(null, 204)
+})

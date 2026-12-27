@@ -68,6 +68,23 @@ export const api = {
   listCarros: () => request('/api/carro/list'),
   createCarro: (body: unknown) => request('/api/carro/new', { method: 'POST', body: JSON.stringify(body) }),
   updateCarro: (body: unknown) => request('/api/carro', { method: 'PUT', body: JSON.stringify(body) }),
+  deleteCarro: (id: number) => request(`/api/carro/${id}`, { method: 'DELETE' }),
+  getMe: () => request('/api/auth/me'),
+  updateProfile: (body: { nome: string; email: string; receberAlertasEmail: boolean }) =>
+    request('/api/auth/profile', { method: 'PUT', body: JSON.stringify(body) }),
+  changePassword: (body: { senhaAtual: string; novaSenha: string }) =>
+    request('/api/auth/password', { method: 'PUT', body: JSON.stringify(body) }),
+  testAlertEmail: () => request('/api/auth/test-alert-email', { method: 'POST' }),
+  getDocumentos: (ano?: number | null) =>
+    request(`/api/documentos${ano != null ? `?ano=${ano}` : ''}`),
+  createDocumento: (body: unknown) =>
+    request('/api/documentos', { method: 'POST', body: JSON.stringify(body) }),
+  togglePagarDocumento: (id: number) =>
+    request(`/api/documentos/${id}/pagar`, { method: 'PATCH' }),
+  updateDocumento: (id: number, body: unknown) =>
+    request(`/api/documentos/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  deleteDocumento: (id: number) =>
+    request(`/api/documentos/${id}`, { method: 'DELETE' }),
   updatePeca: (id: number, body: unknown) => request(`/api/pecas/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   updateTroca: (id: number, body: unknown) => request(`/api/trocas/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   getProjecao: () => request('/api/projecao'),

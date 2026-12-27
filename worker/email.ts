@@ -332,3 +332,88 @@ export async function enviarCodigoRecuperacaoSenha(
   )
   await sendSmtpHtmlEmail(env, destino, assunto, plainText, html)
 }
+
+export interface AlertaEmailItem {
+  veiculo: string
+  tipo: 'MANUTENCAO' | 'DOCUMENTO' | 'GARANTIA'
+  status: 'ATRASADO' | 'PROXIMO'
+  titulo: string
+  detalhe: string
+}
+
+export async function enviarResumoAlertasVeiculares(
+  env: Env,
+  destino: string,
+  nome: string,
+  itens: AlertaEmailItem[],
+  appUrl = 'https://drm.famaproject.workers.dev'
+): Promise<void> {
+  const atrasados = itens.filter((i) => i.status === 'ATRASADO').length
+  const assunto =
+    atrasados > 0
+      ? `DRM — 🚨 ${atrasados} alerta(s) vencido(s) nos seus veículos`
+      : `DRM — 🔔 ${itens.length} revisão(ões) ou documento(s) próximos`
+
+  const linhasTexto = itens.map(
+    (i) =>
+      `- [${i.status === 'ATRASADO' ? 'VENCIDO' : 'PRÓXIMO'}] ${i.veiculo} · ${i.titulo} (${i.detalhe})`
+  )
+  const plainText = `Olá, ${nome}!\n\nResumo automático dos seus veículos no DRM:\n\n${linhasTexto.join('\n')}\n\nAcesse seu painel: ${appUrl}/alertas\n\nPara desativar estes avisos, acesse Minha Conta no aplicativo DRM.`
+
+  const cardsHtml = itens
+    .map((i) => {
+      const corBorda = i.status === 'ATRASADO' ? '#dc2626' : '#d97706'
+      const corTexto = i.status === 'ATRASADO' ? '#fca5a5' : '#fcd34d'
+      const label = i.status === 'ATRASADO' ? '🚨 VENCIDO / ATRASADO' : '⚠️ PRÓXIMO'
+      return `<div style="margin-bottom:10px;padding:12px 14px;border-radius:10px;background-color:#0a0a12;border-left:4px solid ${corBorda};">
+        <div style="font-size:11px;font-weight:700;color:${corTexto};margin-bottom:4px;">${label} · ${escapeHtml(i.veiculo)}</div>
+        <div style="font-size:14px;font-weight:600;color:#ffffff;">${escapeHtml(i.titulo)}</div>
+        <div style="font-size:12px;color:#9ca3af;margin-top:2px;">${escapeHtml(i.detalhe)}</div>
+      </div>`
+    })
+    .join('')
+
+  const html = `<!DOCTYPE html>
+<html lang="pt-BR">
+<body style="margin:0;padding:0;background-color:#0a0a12;font-family:Inter,Arial,sans-serif;color:#e5e7eb;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background-color:#0a0a12;padding:28px 14px;">
+    <tr>
+      <td align="center">
+        <table width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background-color:#131322;border:1px solid #3b1464;border-radius:16px;padding:28px;">
+          <tr>
+            <td align="center" style="padding-bottom:16px;">
+              <div style="display:inline-block;padding:8px 20px;border-radius:12px;background-color:#2e1065;border:1px solid #7e22ce;font-size:20px;font-weight:800;letter-spacing:3px;color:#ffffff;">
+                DR<span style="color:#c084fc;">M</span>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding-bottom:16px;">
+              <h1 style="margin:0 0 8px 0;font-size:18px;color:#ffffff;text-align:center;">Resumo de Revisões &amp; Documentos</h1>
+              <p style="margin:0;font-size:13px;color:#d1d5db;text-align:center;">Olá, ${escapeHtml(nome)}! Confira os itens que pedem atenção:</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding-bottom:20px;">
+              ${cardsHtml}
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="padding-bottom:20px;">
+              <a href="${appUrl}/alertas" style="display:inline-block;padding:12px 24px;border-radius:10px;background-color:#9333ea;color:#ffffff;text-decoration:none;font-size:13px;font-weight:700;">Abrir DRM agora</a>
+            </td>
+          </tr>
+          <tr>
+            <td style="font-size:11px;line-height:1.5;color:#9ca3af;border-top:1px solid #2e1065;padding-top:14px;text-align:center;">
+              Você pode gerenciar ou pausar os alertas automáticos em <strong>Minha Conta</strong> dentro do app DRM.
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`
+
+  await sendSmtpHtmlEmail(env, destino, assunto, plainText, html)
+}

@@ -38,6 +38,7 @@ export interface UsuarioRow {
   codigo_enviado_em: string | null
   token_reset_senha: string | null
   token_reset_expira_em: string | null
+  receber_alertas_email?: number
   criado_em: string
 }
 
@@ -127,6 +128,24 @@ export interface AnexoRow {
   nome_arquivo: string
   caminho: string
   descricao: string | null
+  criado_em: string
+}
+
+export interface DespesaFixaRow {
+  id: number
+  carro_id: number
+  categoria: string
+  descricao: string
+  ano_referencia: number
+  valor: number
+  data_vencimento: string
+  data_pagamento: string | null
+  status: string
+  parcela_atual: number
+  total_parcelas: number
+  grupo_parcelamento: string | null
+  incluir_custo_km: number
+  observacoes: string | null
   criado_em: string
 }
 

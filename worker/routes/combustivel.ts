@@ -1,5 +1,5 @@
 import { Hono } from 'hono'
-import { getCurrentCarro } from '../context'
+import { getCurrentCarro, syncCarroKmIfHigher } from '../context'
 import { round2, round3, todayISO, type AbastecimentoRow, type AppEnv } from '../types'
 
 export const combustivelRoutes = new Hono<AppEnv>()
@@ -228,11 +228,7 @@ combustivelRoutes.post('/', async (c) => {
     )
     .run()
 
-  if (km != null && (carro.km_atual == null || km > carro.km_atual)) {
-    await c.env.DB.prepare(`UPDATE carro SET km_atual = ? WHERE id = ?`)
-      .bind(km, carro.id)
-      .run()
-  }
+  await syncCarroKmIfHigher(c.env.DB, carro.id, km)
 
   const created = await c.env.DB.prepare(`SELECT * FROM abastecimento WHERE id = ?`)
     .bind(res.meta.last_row_id)
@@ -326,6 +322,8 @@ combustivelRoutes.put('/:id', async (c) => {
   const updated = await c.env.DB.prepare(`SELECT * FROM abastecimento WHERE id = ?`)
     .bind(id)
     .first<AbastecimentoRow>()
+
+  await syncCarroKmIfHigher(c.env.DB, carro.id, updated?.km)
 
   return c.json(toDto({ ...updated!, kmCalculado: updated!.km }, null))
 })

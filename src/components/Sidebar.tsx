@@ -30,6 +30,7 @@ export const navGroups: NavGroup[] = [
       { to: '/servicos', label: 'Serviços', icon: '🔧' },
       { to: '/pecas', label: 'Peças & Catálogo', icon: '⚙️' },
       { to: '/problemas', label: 'Problemas & Falhas', icon: '🚨' },
+      { to: '/documentos', label: 'Documentos & IPVA', icon: '📄' },
     ],
   },
   {
@@ -232,6 +233,20 @@ export default function Sidebar({ carro, mobileOpen, onClose }: SidebarProps) {
           <span>Instalar App</span>
         </button>
       )}
+
+      <NavLink
+        to="/conta"
+        className={({ isActive }) =>
+          `w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition-all border ${
+            isActive
+              ? 'bg-purple-600/25 text-white border-purple-500/40'
+              : 'text-gray-300 hover:text-white hover:bg-purple-900/20 border-purple-900/30'
+          }`
+        }
+      >
+        <span className="text-sm">👤</span>
+        <span>Minha Conta</span>
+      </NavLink>
 
       <button
         onClick={handleSwitchVehicle}

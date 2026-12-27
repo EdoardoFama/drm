@@ -43,9 +43,93 @@ export default function Dashboard() {
 
   const periodoLabel = mes != null ? `${MESES[mes - 1]} ${ano}` : String(ano)
   const periodoCurto = mes != null ? `${String(mes).padStart(2, '0')}/${ano}` : String(ano)
+  const totalDocs = data.totalDocumentos ?? 0
+  const totalAlertasAtivos =
+    (data.resumoAlertas?.atrasados ?? 0) + (data.resumoAlertas?.proximos ?? 0)
 
   return (
     <div className="space-y-8">
+      {/* Banner de destaque de Alertas e Documentos no topo */}
+      {totalAlertasAtivos > 0 && data.resumoAlertas && (
+        <div
+          className={`rounded-2xl p-4 sm:p-5 border shadow-lg animate-fadeIn ${
+            data.resumoAlertas.atrasados > 0
+              ? 'bg-gradient-to-r from-red-950/60 via-[#181224] to-[#141426] border-red-600/50'
+              : 'bg-gradient-to-r from-amber-950/50 via-[#181522] to-[#141426] border-amber-600/40'
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+            <div className="flex items-center gap-2.5">
+              <span className="text-xl">
+                {data.resumoAlertas.atrasados > 0 ? '🚨' : '🔔'}
+              </span>
+              <div>
+                <h2 className="text-sm sm:text-base font-bold text-white">
+                  Atenção Preventiva do Veículo
+                </h2>
+                <p className="text-xs text-gray-300">
+                  {data.resumoAlertas.atrasados > 0 && (
+                    <strong className="text-red-300">
+                      {data.resumoAlertas.atrasados} vencido(s)
+                    </strong>
+                  )}
+                  {data.resumoAlertas.atrasados > 0 && data.resumoAlertas.proximos > 0 && ' · '}
+                  {data.resumoAlertas.proximos > 0 && (
+                    <strong className="text-amber-300">
+                      {data.resumoAlertas.proximos} próximo(s) do prazo
+                    </strong>
+                  )}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Link
+                to="/alertas"
+                className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold transition-colors"
+              >
+                Revisões →
+              </Link>
+              <Link
+                to="/documentos"
+                className="px-3 py-1.5 rounded-xl bg-purple-600/30 hover:bg-purple-600/50 border border-purple-400/30 text-purple-200 text-xs font-semibold transition-colors"
+              >
+                IPVA &amp; Docs →
+              </Link>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {data.resumoAlertas.itens.map((item, idx) => (
+              <Link
+                key={idx}
+                to={
+                  item.tipo === 'DOCUMENTO'
+                    ? '/documentos'
+                    : item.tipo === 'GARANTIA'
+                      ? '/garantia'
+                      : '/alertas'
+                }
+                className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#0a0a12]/70 border border-white/5 hover:border-purple-500/40 transition-colors"
+              >
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-white truncate">{item.titulo}</p>
+                  <p className="text-[11px] text-gray-400 truncate">{item.detalhe}</p>
+                </div>
+                <span
+                  className={`text-[10px] px-2 py-0.5 rounded font-bold shrink-0 ${
+                    item.status === 'ATRASADO'
+                      ? 'bg-red-500/20 text-red-300'
+                      : 'bg-amber-500/20 text-amber-300'
+                  }`}
+                >
+                  {item.status === 'ATRASADO' ? 'Vencido' : 'Próximo'}
+                </span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
@@ -103,7 +187,7 @@ export default function Dashboard() {
       </div>
 
       {/* Cards de resumo */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
         <div className="bg-[#141426] border border-purple-900/30 hover:border-purple-500/40 rounded-2xl p-5 shadow-lg shadow-black/20 hover:shadow-purple-950/20 transition-all duration-200">
           <div className="flex items-center gap-2 mb-2">
             <span className="w-2 h-2 rounded-full bg-purple-400 shadow-[0_0_6px_rgba(192,132,252,0.6)]" />
@@ -131,13 +215,25 @@ export default function Dashboard() {
           <p className="text-xs text-gray-500 mt-1">Abastecimentos</p>
         </div>
 
+        <Link
+          to="/documentos"
+          className="bg-[#141426] border border-indigo-900/30 hover:border-indigo-500/40 rounded-2xl p-5 shadow-lg shadow-black/20 hover:shadow-indigo-950/20 transition-all duration-200 block"
+        >
+          <div className="flex items-center gap-2 mb-2">
+            <span className="w-2 h-2 rounded-full bg-indigo-400 shadow-[0_0_6px_rgba(129,140,248,0.6)]" />
+            <p className="text-xs text-gray-400 uppercase tracking-wider font-medium">IPVA &amp; Docs · {periodoCurto}</p>
+          </div>
+          <p className="text-2xl font-bold text-white tracking-tight">{formatBRL(totalDocs)}</p>
+          <p className="text-xs text-gray-500 mt-1">Custos fixos / taxas</p>
+        </Link>
+
         <div className="bg-gradient-to-br from-purple-800/25 via-purple-900/20 to-[#141426] border border-purple-500/40 hover:border-purple-400 rounded-2xl p-5 shadow-lg shadow-purple-950/30 transition-all duration-200">
           <div className="flex items-center gap-2 mb-2">
             <span className="text-purple-300 font-bold">+</span>
             <p className="text-xs text-purple-200 uppercase tracking-wider font-medium">Total · {periodoCurto}</p>
           </div>
-          <p className="text-2xl font-bold text-purple-300 tracking-tight">{formatBRL(data.totalPeriodo + data.totalCombustivel)}</p>
-          <p className="text-xs text-purple-300/60 mt-1">Compras + Serviços + Combustível</p>
+          <p className="text-2xl font-bold text-purple-300 tracking-tight">{formatBRL(data.totalPeriodo + data.totalCombustivel + totalDocs)}</p>
+          <p className="text-xs text-purple-300/60 mt-1">Peças + Serviços + Comb. + Docs</p>
         </div>
 
         <div className="bg-[#141426] border border-purple-900/30 hover:border-cyan-500/40 rounded-2xl p-5 shadow-lg shadow-black/20 hover:shadow-cyan-950/20 transition-all duration-200">

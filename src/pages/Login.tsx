@@ -11,6 +11,7 @@ export default function Login() {
     params.has('error') ? 'Usuário ou senha incorretos.' : null
   )
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null)
+  const [manterConectado, setManterConectado] = useState(true)
   const [loading, setLoading] = useState(false)
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -24,6 +25,7 @@ export default function Login() {
       const formData = new URLSearchParams()
       formData.append('username', username)
       formData.append('password', password)
+      formData.append('manterConectado', manterConectado ? 'true' : 'false')
 
       const res = await fetch(`${base}/api/login`, {
         method: 'POST',
@@ -142,6 +144,16 @@ export default function Login() {
                 placeholder="••••••••"
               />
             </div>
+
+            <label className="flex items-center gap-2.5 text-xs text-gray-400 cursor-pointer select-none pt-0.5">
+              <input
+                type="checkbox"
+                checked={manterConectado}
+                onChange={(e) => setManterConectado(e.target.checked)}
+                className="h-4 w-4 accent-purple-500 rounded"
+              />
+              <span>Manter conectado por 30 dias neste aparelho</span>
+            </label>
 
             <button
               type="submit"

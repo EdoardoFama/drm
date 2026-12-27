@@ -30,6 +30,8 @@ const ROUTE_INFO: Record<string, { title: string; icon: string; category: string
   '/garantia': { title: 'Garantias Ativas', icon: '🛡️', category: 'Métricas' },
   '/projecao': { title: 'Projeção Financeira', icon: '📈', category: 'Métricas' },
   '/timeline': { title: 'Histórico & Timeline', icon: '📅', category: 'Métricas' },
+  '/documentos': { title: 'Documentos & IPVA', icon: '📄', category: 'Manutenção' },
+  '/conta': { title: 'Minha Conta', icon: '👤', category: 'Perfil' },
   '/glossario': { title: 'Glossário Automotivo', icon: '📖', category: 'Referência' },
 }
 
@@ -88,6 +90,15 @@ export default function TopHeader({ carro, onOpenMobile }: TopHeaderProps) {
               </span>
             </div>
           )}
+
+          <NavLink
+            to="/conta"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#16162a] hover:bg-purple-900/30 border border-purple-900/30 text-xs font-medium text-gray-300 hover:text-white transition-all"
+            title="Configurações da conta e alertas por e-mail"
+          >
+            <span>👤</span>
+            <span className="hidden xl:inline">Minha Conta</span>
+          </NavLink>
 
           <NavLink
             to="/carro"

@@ -60,7 +60,18 @@ export interface DashboardData {
   rankingFornecedores: FornecedorTotal[]
   custoPorKm: { custo: number; kmRodados: number | null }
   totalCombustivel: number
+  totalDocumentos?: number
   kmAtualCombustivel?: number
+  resumoAlertas?: {
+    atrasados: number
+    proximos: number
+    itens: Array<{
+      tipo: 'MANUTENCAO' | 'DOCUMENTO' | 'GARANTIA'
+      status: 'ATRASADO' | 'PROXIMO'
+      titulo: string
+      detalhe: string
+    }>
+  }
 }
 
 export interface FornecedorTotal {
@@ -206,4 +217,43 @@ export interface TrocaHistorico {
   fornecedor?: string
   garantiaMeses?: number
   observacoes?: string
+}
+
+export interface DocumentoFixo {
+  id: number
+  categoria: 'IPVA' | 'LICENCIAMENTO' | 'SEGURO' | 'VISTORIA' | 'MULTA' | 'OUTROS' | string
+  descricao: string
+  anoReferencia: number
+  valor: number
+  dataVencimento: string
+  dataPagamento: string | null
+  status: 'PENDENTE' | 'PAGO'
+  situacao: 'PAGO' | 'ATRASADO' | 'PROXIMO' | 'EM_DIA'
+  diasParaVencimento: number
+  parcelaAtual: number
+  totalParcelas: number
+  grupoParcelamento: string | null
+  incluirCustoKm: boolean
+  observacoes?: string | null
+}
+
+export interface DocumentosResponse {
+  itens: DocumentoFixo[]
+  resumo: {
+    totalPago: number
+    totalPendente: number
+    totalGeral: number
+    qtdAtrasados: number
+    qtdProximos: number
+  }
+  anosDisponiveis: number[]
+}
+
+export interface UserProfile {
+  authenticated: boolean
+  username: string
+  nome: string
+  email: string
+  receberAlertasEmail: boolean
+  mailConfigured: boolean
 }

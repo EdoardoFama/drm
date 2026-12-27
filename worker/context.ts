@@ -102,3 +102,19 @@ export async function getUltimaTrocaPorPeca(
   }
   return map
 }
+
+/**
+ * Atualiza automaticamente o hodômetro oficial do veículo sempre que um lançamento
+ * (Abastecimento, Serviço, Compra ou Leitura de KM) registrar um KM superior ao atual.
+ */
+export async function syncCarroKmIfHigher(
+  db: D1Database,
+  carroId: number,
+  km: number | null | undefined
+): Promise<void> {
+  if (km == null || !Number.isFinite(km) || km <= 0) return
+  await db
+    .prepare(`UPDATE carro SET km_atual = MAX(COALESCE(km_atual, 0), ?) WHERE id = ?`)
+    .bind(Math.round(km), carroId)
+    .run()
+}

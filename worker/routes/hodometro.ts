@@ -1,5 +1,5 @@
 import { Hono } from 'hono'
-import { getCurrentCarro } from '../context'
+import { getCurrentCarro, syncCarroKmIfHigher } from '../context'
 import { daysBetween, todayISO, type AppEnv, type LeituraKmRow } from '../types'
 
 export const hodometroRoutes = new Hono<AppEnv>()
@@ -65,11 +65,7 @@ hodometroRoutes.post('/', async (c) => {
     .bind(carro.id, data, req.km, req.observacoes ?? null)
     .run()
 
-  if (carro.km_atual == null || req.km > carro.km_atual) {
-    await c.env.DB.prepare(`UPDATE carro SET km_atual = ? WHERE id = ?`)
-      .bind(req.km, carro.id)
-      .run()
-  }
+  await syncCarroKmIfHigher(c.env.DB, carro.id, req.km)
 
   const created = await c.env.DB.prepare(`SELECT * FROM leitura_km WHERE id = ?`)
     .bind(res.meta.last_row_id)
@@ -104,6 +100,8 @@ hodometroRoutes.put('/:id', async (c) => {
   )
     .bind(data, km, observacoes, id)
     .run()
+
+  await syncCarroKmIfHigher(c.env.DB, carro.id, km)
 
   const updated = await c.env.DB.prepare(`SELECT * FROM leitura_km WHERE id = ?`)
     .bind(id)

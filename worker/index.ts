@@ -2,20 +2,22 @@ import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { HTTPException } from 'hono/http-exception'
 import { jwtAuthMiddleware, rateLimitMiddleware } from './auth'
+import { processDailyAlertEmails } from './cronAlerts'
 import { logEvent, resolveAllowedCorsOrigin, securityHeadersMiddleware } from './security'
 import { alertasRoutes } from './routes/alertas'
 import { anexosRoutes } from './routes/anexos'
-import { authPublicRoutes } from './routes/auth'
+import { authProtectedRoutes, authPublicRoutes } from './routes/auth'
 import { carroRoutes } from './routes/carro'
 import { combustivelRoutes } from './routes/combustivel'
 import { dashboardRoutes } from './routes/dashboard'
+import { documentosRoutes } from './routes/documentos'
 import { exportImportRoutes } from './routes/exportImport'
 import { hodometroRoutes } from './routes/hodometro'
 import { pecasRoutes } from './routes/pecas'
 import { problemasRoutes } from './routes/problemas'
 import { projecaoRoutes } from './routes/projecao'
 import { trocasRoutes } from './routes/trocas'
-import type { AppContext, AppEnv, UsuarioRow } from './types'
+import type { AppContext, AppEnv, Env } from './types'
 
 const app = new Hono<AppEnv>()
 
@@ -63,32 +65,7 @@ app.route('/api', authPublicRoutes)
 // ---- Rotas autenticadas da API ----
 app.use('/api/*', jwtAuthMiddleware)
 
-app.get('/api/auth/me', async (c) => {
-  const username = c.get('username')
-  const body: Record<string, unknown> = {
-    authenticated: true,
-    username,
-  }
-  try {
-    const user = await c.env.DB.prepare(
-      `SELECT nome, email FROM usuario WHERE LOWER(username) = LOWER(?) LIMIT 1`
-    )
-      .bind(username)
-      .first<Pick<UsuarioRow, 'nome' | 'email'>>()
-    if (user) {
-      body.nome = user.nome
-      body.email = user.email
-    } else if (username.toLowerCase() === 'luispaulo') {
-      body.nome = 'Luis Paulo'
-    }
-  } catch {
-    if (username.toLowerCase() === 'luispaulo') {
-      body.nome = 'Luis Paulo'
-    }
-  }
-  return c.json(body)
-})
-
+app.route('/api/auth', authProtectedRoutes)
 app.route('/api/carro', carroRoutes)
 app.route('/api/pecas', pecasRoutes)
 app.route('/api/trocas', trocasRoutes)
@@ -98,6 +75,7 @@ app.route('/api/hodometro', hodometroRoutes)
 app.route('/api/alertas', alertasRoutes)
 app.route('/api/projecao', projecaoRoutes)
 app.route('/api/problemas', problemasRoutes)
+app.route('/api/documentos', documentosRoutes)
 app.route('/api/dashboard', dashboardRoutes)
 app.route('/api', exportImportRoutes)
 
@@ -126,4 +104,9 @@ app.all('*', async (c) => {
   })
 })
 
-export default app
+export default {
+  fetch: app.fetch,
+  async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(processDailyAlertEmails(env))
+  },
+}

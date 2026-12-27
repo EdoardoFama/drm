@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { api } from '../api/client'
 
 interface CarroDto {
@@ -15,6 +16,7 @@ export default function SelectVehicle() {
   const [error, setError] = useState<string | null>(null)
   
   const [creating, setCreating] = useState(false)
+  const [deletingId, setDeletingId] = useState<number | null>(null)
   const [newModel, setNewModel] = useState('')
   const [newYear, setNewYear] = useState('')
   const [newTipo, setNewTipo] = useState<'CARRO' | 'MOTO'>('CARRO')
@@ -38,6 +40,29 @@ export default function SelectVehicle() {
     localStorage.setItem('vehicle_id', String(id))
     // reload to apply the new vehicle context to all requests
     window.location.href = '/'
+  }
+
+  const handleDelete = async (e: React.MouseEvent, v: CarroDto) => {
+    e.stopPropagation()
+    const ok = window.confirm(
+      `Tem certeza que deseja excluir o veículo "${v.modelo} (${v.ano})"?\n\nTodos os abastecimentos, serviços, compras e documentos deste veículo serão apagados permanentemente.`
+    )
+    if (!ok) return
+
+    setDeletingId(v.id)
+    setError(null)
+    try {
+      await api.deleteCarro(v.id)
+      if (localStorage.getItem('vehicle_id') === String(v.id)) {
+        localStorage.removeItem('vehicle_id')
+        localStorage.removeItem('cached_carro')
+      }
+      setVehicles((prev) => prev.filter((item) => item.id !== v.id))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao excluir veículo.')
+    } finally {
+      setDeletingId(null)
+    }
   }
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -85,35 +110,60 @@ export default function SelectVehicle() {
           {loading ? (
             <div className="text-center text-gray-400 py-4">Carregando veículos...</div>
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-3">
+              {vehicles.length === 0 && (
+                <p className="text-center text-sm text-gray-500 py-3">
+                  Nenhum veículo cadastrado ainda. Adicione o primeiro abaixo!
+                </p>
+              )}
               {vehicles.map(v => {
                 const isMoto = v.tipoVeiculo === 'MOTO' || v.modelo?.toLowerCase().includes('moto') || v.modelo?.toLowerCase().includes('suzuki')
                 return (
-                  <button
+                  <div
                     key={v.id}
-                    onClick={() => handleSelect(v.id)}
-                    className="w-full bg-[#0d0d1a] border border-purple-900/40 text-left rounded-xl p-4 hover:border-purple-500 hover:bg-purple-900/10 transition-all flex justify-between items-center group"
+                    className="w-full bg-[#0d0d1a] border border-purple-900/40 rounded-xl p-3.5 hover:border-purple-500 hover:bg-purple-900/10 transition-all flex justify-between items-center gap-2 group"
                   >
-                    <div className="flex items-center gap-3">
-                      <span className="text-2xl">{isMoto ? '🏍️' : '🚗'}</span>
-                      <div>
+                    <button
+                      type="button"
+                      onClick={() => handleSelect(v.id)}
+                      className="flex-1 text-left flex items-center gap-3 min-w-0"
+                    >
+                      <span className="text-2xl shrink-0">{isMoto ? '🏍️' : '🚗'}</span>
+                      <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <h3 className="text-white font-medium group-hover:text-purple-400 transition-colors">
+                          <h3 className="text-white font-medium group-hover:text-purple-400 transition-colors truncate">
                             {v.modelo}
                           </h3>
-                          <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold uppercase ${isMoto ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' : 'bg-purple-500/20 text-purple-300 border border-purple-500/30'}`}>
+                          <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold uppercase shrink-0 ${isMoto ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' : 'bg-purple-500/20 text-purple-300 border border-purple-500/30'}`}>
                             {isMoto ? 'Moto' : 'Carro'}
                           </span>
                         </div>
-                        <p className="text-sm text-gray-500">Ano: {v.ano} {v.placa ? `· Placa: ${v.placa}` : ''}</p>
+                        <p className="text-sm text-gray-500 truncate">Ano: {v.ano} {v.placa ? `· Placa: ${v.placa}` : ''}</p>
                       </div>
+                    </button>
+
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        disabled={deletingId === v.id}
+                        onClick={(e) => handleDelete(e, v)}
+                        title="Excluir veículo"
+                        className="p-2 rounded-lg text-gray-500 hover:text-red-400 hover:bg-red-500/10 transition-colors disabled:opacity-40"
+                      >
+                        {deletingId === v.id ? '⏳' : '🗑️'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSelect(v.id)}
+                        aria-label={`Abrir ${v.modelo}`}
+                        className="p-1.5 text-purple-500 opacity-70 group-hover:opacity-100 transition-opacity"
+                      >
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" />
+                        </svg>
+                      </button>
                     </div>
-                    <div className="text-purple-500 opacity-0 group-hover:opacity-100 transition-opacity">
-                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" />
-                      </svg>
-                    </div>
-                  </button>
+                  </div>
                 )
               })}
             </div>
@@ -174,6 +224,24 @@ export default function SelectVehicle() {
                 {creating ? 'Criando...' : '+ Cadastrar Veículo'}
               </button>
             </form>
+
+            <div className="mt-5 pt-4 border-t border-purple-900/20 flex items-center justify-between text-xs text-gray-400">
+              <Link to="/conta" className="hover:text-purple-300 transition-colors">
+                👤 Minha Conta
+              </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  localStorage.removeItem('jwt_token')
+                  localStorage.removeItem('vehicle_id')
+                  localStorage.removeItem('cached_carro')
+                  window.location.href = '/login?logout'
+                }}
+                className="hover:text-red-400 transition-colors"
+              >
+                🚪 Sair da conta
+              </button>
+            </div>
           </div>
         </div>
       </div>
