@@ -79,6 +79,7 @@ export interface PecaJoinedRow {
   intervalo_meses: number | null
   observacoes: string | null
   tipo_veiculo: string | null
+  usuario_dono?: string | null
 }
 
 export interface TrocaJoinedRow {
@@ -146,6 +147,17 @@ export interface DespesaFixaRow {
   grupo_parcelamento: string | null
   incluir_custo_km: number
   observacoes: string | null
+  criado_em: string
+}
+
+export interface DossieCompartilhadoRow {
+  id: number
+  carro_id: number
+  token: string
+  ocultar_valores: number
+  ativo: number
+  expira_em: string | null
+  acessos: number
   criado_em: string
 }
 

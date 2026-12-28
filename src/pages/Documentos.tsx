@@ -52,6 +52,7 @@ export default function Documentos() {
   const [anoFiltro, setAnoFiltro] = useState<number>(new Date().getFullYear())
   const [catFiltro, setCatFiltro] = useState<string>('')
   const [showForm, setShowForm] = useState(false)
+  const [editingId, setEditingId] = useState<number | null>(null)
   const [saving, setSaving] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
 
@@ -77,6 +78,35 @@ export default function Documentos() {
     carregar(anoFiltro)
   }, [anoFiltro])
 
+  function resetForm() {
+    setEditingId(null)
+    setCategoria('IPVA')
+    setDescricao('')
+    setValor('')
+    setDataVencimento(todayLocalISO())
+    setTotalParcelas('1')
+    setValorEhTotal(true)
+    setJaPago(false)
+    setIncluirCustoKm(true)
+    setObservacoes('')
+    setErro(null)
+  }
+
+  function startEdit(item: DocumentoFixo) {
+    setEditingId(item.id)
+    setCategoria(item.categoria)
+    setDescricao(item.descricao)
+    setValor(String(item.valor))
+    setDataVencimento(item.dataVencimento)
+    setTotalParcelas('1')
+    setJaPago(item.status === 'PAGO')
+    setIncluirCustoKm(item.incluirCustoKm)
+    setObservacoes(item.observacoes || '')
+    setErro(null)
+    setShowForm(true)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     const numVal = Number(valor.replace(',', '.'))
@@ -87,24 +117,33 @@ export default function Documentos() {
     setSaving(true)
     setErro(null)
     try {
-      await api.createDocumento({
-        categoria,
-        descricao: descricao.trim() || `${categoria} ${dataVencimento.slice(0, 4)}`,
-        anoReferencia: Number(dataVencimento.slice(0, 4)) || anoFiltro,
-        valor: numVal,
-        valorEhTotal,
-        dataVencimento,
-        status: jaPago ? 'PAGO' : 'PENDENTE',
-        totalParcelas: Number(totalParcelas) || 1,
-        incluirCustoKm,
-        observacoes: observacoes.trim() || null,
-      })
+      if (editingId != null) {
+        await api.updateDocumento(editingId, {
+          categoria,
+          descricao: descricao.trim() || `${categoria} ${dataVencimento.slice(0, 4)}`,
+          anoReferencia: Number(dataVencimento.slice(0, 4)) || anoFiltro,
+          valor: numVal,
+          dataVencimento,
+          status: jaPago ? 'PAGO' : 'PENDENTE',
+          incluirCustoKm,
+          observacoes: observacoes.trim() || null,
+        })
+      } else {
+        await api.createDocumento({
+          categoria,
+          descricao: descricao.trim() || `${categoria} ${dataVencimento.slice(0, 4)}`,
+          anoReferencia: Number(dataVencimento.slice(0, 4)) || anoFiltro,
+          valor: numVal,
+          valorEhTotal,
+          dataVencimento,
+          status: jaPago ? 'PAGO' : 'PENDENTE',
+          totalParcelas: Number(totalParcelas) || 1,
+          incluirCustoKm,
+          observacoes: observacoes.trim() || null,
+        })
+      }
       setShowForm(false)
-      setDescricao('')
-      setValor('')
-      setTotalParcelas('1')
-      setJaPago(false)
-      setObservacoes('')
+      resetForm()
       carregar(anoFiltro)
     } catch (err) {
       setErro(err instanceof Error ? err.message : 'Erro ao salvar documento/despesa.')
@@ -121,6 +160,10 @@ export default function Documentos() {
   async function handleDelete(id: number) {
     if (!confirm('Excluir este registro de documento/custo fixo?')) return
     await api.deleteDocumento(id)
+    if (editingId === id) {
+      setShowForm(false)
+      resetForm()
+    }
     carregar(anoFiltro)
   }
 
@@ -165,7 +208,15 @@ export default function Documentos() {
 
           <button
             type="button"
-            onClick={() => setShowForm((s) => !s)}
+            onClick={() => {
+              if (showForm) {
+                setShowForm(false)
+                resetForm()
+              } else {
+                resetForm()
+                setShowForm(true)
+              }
+            }}
             className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-sm font-semibold shadow-md shadow-purple-950/40 transition-colors"
           >
             {showForm ? 'Cancelar' : '+ Novo Documento'}
@@ -204,13 +255,31 @@ export default function Documentos() {
         </div>
       )}
 
-      {/* Formulário de Novo Documento / Parcelamento */}
+      {/* Formulário de Novo / Editar Documento */}
       {showForm && (
         <form
           onSubmit={handleSubmit}
           className="bg-[#16162a] border border-purple-600/40 rounded-2xl p-5 space-y-4 animate-fadeIn"
         >
-          <h2 className="text-base font-bold text-white">Cadastrar Despesa Anual / Parcelada</h2>
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-bold text-white">
+              {editingId != null
+                ? '✏️ Editar Documento / Despesa'
+                : 'Cadastrar Despesa Anual / Parcelada'}
+            </h2>
+            {editingId != null && (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowForm(false)
+                  resetForm()
+                }}
+                className="text-xs text-gray-400 hover:text-white"
+              >
+                Cancelar edição
+              </button>
+            )}
+          </div>
 
           {erro && (
             <div className="px-3 py-2 rounded-xl bg-red-500/10 border border-red-500/30 text-red-300 text-xs">
@@ -245,12 +314,14 @@ export default function Documentos() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div
+            className={`grid grid-cols-1 ${editingId == null ? 'sm:grid-cols-3' : 'sm:grid-cols-2'} gap-4`}
+          >
             <div>
               <label className="block text-xs text-gray-400 mb-1">
-                {Number(totalParcelas) > 1 && valorEhTotal
+                {editingId == null && Number(totalParcelas) > 1 && valorEhTotal
                   ? 'Valor Total (R$) *'
-                  : 'Valor da Parcela (R$) *'}
+                  : 'Valor (R$) *'}
               </label>
               <input
                 type="number"
@@ -264,7 +335,7 @@ export default function Documentos() {
             </div>
             <div>
               <label className="block text-xs text-gray-400 mb-1">
-                1º Vencimento *
+                {editingId == null ? '1º Vencimento *' : 'Vencimento *'}
               </label>
               <input
                 type="date"
@@ -274,23 +345,25 @@ export default function Documentos() {
                 className={inputCls}
               />
             </div>
-            <div>
-              <label className="block text-xs text-gray-400 mb-1">Parcelas</label>
-              <select
-                value={totalParcelas}
-                onChange={(e) => setTotalParcelas(e.target.value)}
-                className={inputCls}
-              >
-                {[1, 2, 3, 4, 5, 6, 8, 10, 12].map((n) => (
-                  <option key={n} value={n}>
-                    {n === 1 ? 'Cota única (1x)' : `${n}x mensais`}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {editingId == null && (
+              <div>
+                <label className="block text-xs text-gray-400 mb-1">Parcelas</label>
+                <select
+                  value={totalParcelas}
+                  onChange={(e) => setTotalParcelas(e.target.value)}
+                  className={inputCls}
+                >
+                  {[1, 2, 3, 4, 5, 6, 8, 10, 12].map((n) => (
+                    <option key={n} value={n}>
+                      {n === 1 ? 'Cota única (1x)' : `${n}x mensais`}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
 
-          {Number(totalParcelas) > 1 && (
+          {editingId == null && Number(totalParcelas) > 1 && (
             <div className="flex flex-wrap gap-4 text-xs text-gray-300 bg-[#0d0d1a] p-3 rounded-xl border border-purple-900/30">
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
@@ -334,7 +407,9 @@ export default function Documentos() {
                   className="accent-emerald-500 rounded"
                 />
                 <span>
-                  {Number(totalParcelas) > 1 ? 'Marcar 1ª parcela como paga' : 'Já está pago'}
+                  {editingId == null && Number(totalParcelas) > 1
+                    ? 'Marcar 1ª parcela como paga'
+                    : 'Marcado como pago'}
                 </span>
               </label>
               <label className="flex items-center gap-2 cursor-pointer">
@@ -353,7 +428,7 @@ export default function Documentos() {
               disabled={saving}
               className="px-6 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white text-sm font-semibold transition-colors"
             >
-              {saving ? 'Salvando...' : 'Salvar'}
+              {saving ? 'Salvando...' : editingId != null ? 'Salvar Alterações' : 'Salvar'}
             </button>
           </div>
         </form>
@@ -426,7 +501,10 @@ export default function Documentos() {
                       </span>
                     </div>
                     <p className="text-xs text-gray-400 mt-1">
-                      Vencimento: <strong className="text-gray-200">{formatDatePtBR(item.dataVencimento)}</strong>
+                      Vencimento:{' '}
+                      <strong className="text-gray-200">
+                        {formatDatePtBR(item.dataVencimento)}
+                      </strong>
                       {item.status === 'PENDENTE' && (
                         <>
                           {' · '}
@@ -452,7 +530,7 @@ export default function Documentos() {
                 <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 border-t sm:border-t-0 border-purple-900/20 pt-2 sm:pt-0">
                   <span className="text-base font-bold text-white">{formatBRL(item.valor)}</span>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => handleTogglePago(item.id)}
@@ -467,8 +545,17 @@ export default function Documentos() {
 
                     <button
                       type="button"
+                      onClick={() => startEdit(item)}
+                      className="p-1.5 rounded-lg text-gray-400 hover:text-purple-300 hover:bg-purple-900/20 transition-colors"
+                      title="Editar documento"
+                    >
+                      ✏️
+                    </button>
+
+                    <button
+                      type="button"
                       onClick={() => handleDelete(item.id)}
-                      className="p-1.5 rounded-lg text-gray-500 hover:text-red-400 transition-colors"
+                      className="p-1.5 rounded-lg text-gray-500 hover:text-red-400 hover:bg-red-500/10 transition-colors"
                       title="Excluir"
                     >
                       🗑️

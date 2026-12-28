@@ -249,6 +249,7 @@ carroRoutes.delete('/:id', async (c) => {
   await c.env.DB.prepare(`DELETE FROM leitura_km WHERE carro_id = ?`).bind(id).run()
   await c.env.DB.prepare(`DELETE FROM despesa_fixa WHERE carro_id = ?`).bind(id).run().catch(() => {})
   await c.env.DB.prepare(`DELETE FROM notificacao_alerta_log WHERE carro_id = ?`).bind(id).run().catch(() => {})
+  await c.env.DB.prepare(`DELETE FROM dossie_compartilhado WHERE carro_id = ?`).bind(id).run().catch(() => {})
   await c.env.DB.prepare(`DELETE FROM carro WHERE id = ?`).bind(id).run()
 
   return c.body(null, 204)

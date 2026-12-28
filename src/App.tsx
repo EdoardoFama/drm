@@ -26,6 +26,7 @@ const Problemas = lazy(() => import('./pages/Problemas'))
 const Documentos = lazy(() => import('./pages/Documentos'))
 const Conta = lazy(() => import('./pages/Conta'))
 const Relatorio = lazy(() => import('./pages/Relatorio'))
+const DossiePublico = lazy(() => import('./pages/DossiePublico'))
 const Glossario = lazy(() => import('./pages/Glossario'))
 const SelectVehicle = lazy(() => import('./pages/SelectVehicle'))
 
@@ -73,6 +74,16 @@ function Layout() {
   useEffect(() => {
     refreshCarro()
   }, [refreshCarro, pathname])
+
+  if (pathname.startsWith('/dossie/')) {
+    return (
+      <Suspense fallback={<PageFallback />}>
+        <Routes>
+          <Route path="/dossie/:token" element={<DossiePublico />} />
+        </Routes>
+      </Suspense>
+    )
+  }
 
   if (pathname === '/login') {
     if (token) return <Navigate to="/" replace />

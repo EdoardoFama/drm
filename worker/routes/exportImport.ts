@@ -1,7 +1,14 @@
 import { Hono } from 'hono'
-import { getCurrentCarro } from '../context'
+import { getCurrentCarro, syncCarroKmIfHigher } from '../context'
 import { csvEscapeSafe } from '../security'
-import { round3, type AbastecimentoRow, type AppEnv, type LeituraKmRow, type TrocaJoinedRow } from '../types'
+import {
+  round3,
+  type AbastecimentoRow,
+  type AppEnv,
+  type DespesaFixaRow,
+  type LeituraKmRow,
+  type TrocaJoinedRow,
+} from '../types'
 
 export const exportImportRoutes = new Hono<AppEnv>()
 
@@ -56,7 +63,7 @@ exportImportRoutes.get('/export/json', async (c) => {
   const carro = await getCurrentCarro(c)
   const db = c.env.DB
 
-  const [trocasRes, abastRes, leiturasRes, problemasRes] = await Promise.all([
+  const [trocasRes, abastRes, leiturasRes, problemasRes, docsRes] = await Promise.all([
     db
       .prepare(
         `SELECT t.*, p.nome AS peca_nome, cp.nome AS categoria_nome
@@ -90,6 +97,12 @@ exportImportRoutes.get('/export/json', async (c) => {
         data_resolucao: string | null
         observacoes: string | null
       }>(),
+
+    db
+      .prepare(`SELECT * FROM despesa_fixa WHERE carro_id = ? ORDER BY data_vencimento DESC, id DESC`)
+      .bind(carro.id)
+      .all<DespesaFixaRow>()
+      .catch(() => ({ results: [] as DespesaFixaRow[] })),
   ])
 
   const problemas = []
@@ -161,6 +174,20 @@ exportImportRoutes.get('/export/json', async (c) => {
       observacoes: l.observacoes,
     })),
     problemas,
+    documentos: docsRes.results.map((d) => ({
+      id: d.id,
+      categoria: d.categoria,
+      descricao: d.descricao,
+      anoReferencia: d.ano_referencia,
+      valor: d.valor,
+      dataVencimento: d.data_vencimento,
+      dataPagamento: d.data_pagamento,
+      status: d.status,
+      parcelaAtual: d.parcela_atual,
+      totalParcelas: d.total_parcelas,
+      incluirCustoKm: Boolean(d.incluir_custo_km),
+      observacoes: d.observacoes,
+    })),
   }
 
   return new Response(JSON.stringify(payload, null, 2), {
@@ -228,13 +255,27 @@ exportImportRoutes.post('/import/json', async (c) => {
       pecasSuspeitas?: string[]
       observacoes?: string | null
     }>
+    documentos?: Array<{
+      categoria?: string
+      descricao: string
+      anoReferencia?: number
+      valor: number
+      dataVencimento: string
+      dataPagamento?: string | null
+      status?: string
+      parcelaAtual?: number
+      totalParcelas?: number
+      incluirCustoKm?: boolean
+      observacoes?: string | null
+    }>
   }>()
 
   if (
     (payload.trocas?.length ?? 0) > MAX_IMPORT_ITEMS ||
     (payload.abastecimentos?.length ?? 0) > MAX_IMPORT_ITEMS ||
     (payload.leiturasKm?.length ?? 0) > MAX_IMPORT_ITEMS ||
-    (payload.problemas?.length ?? 0) > MAX_IMPORT_ITEMS
+    (payload.problemas?.length ?? 0) > MAX_IMPORT_ITEMS ||
+    (payload.documentos?.length ?? 0) > MAX_IMPORT_ITEMS
   ) {
     return c.json(
       { error: `Limite máximo de ${MAX_IMPORT_ITEMS} itens por seção na importação.` },
@@ -246,6 +287,8 @@ exportImportRoutes.post('/import/json', async (c) => {
   let abastecimentosImportados = 0
   let leiturasImportadas = 0
   let problemasImportados = 0
+  let documentosImportados = 0
+  let maxKmVisto = carro.km_atual ?? 0
 
   // 1. Atualiza metadados do veículo se informados
   if (payload.carro) {
@@ -292,16 +335,22 @@ exportImportRoutes.post('/import/json', async (c) => {
 
     const existing = await db
       .prepare(
-        `SELECT id FROM peca WHERE LOWER(nome) = LOWER(?) AND UPPER(COALESCE(tipo_veiculo, 'CARRO')) IN (?, 'TODOS') LIMIT 1`
+        `SELECT id FROM peca
+         WHERE LOWER(nome) = LOWER(?)
+           AND UPPER(COALESCE(tipo_veiculo, 'CARRO')) IN (?, 'TODOS')
+           AND (usuario_dono IS NULL OR LOWER(usuario_dono) = LOWER(?))
+         LIMIT 1`
       )
-      .bind(pecaNome.trim(), tipoVeiculo)
+      .bind(pecaNome.trim(), tipoVeiculo, carro.usuario)
       .first<{ id: number }>()
 
     if (existing) return existing.id
 
     const created = await db
-      .prepare(`INSERT INTO peca (nome, categoria_id, tipo_veiculo) VALUES (?, ?, ?)`)
-      .bind(pecaNome.trim(), cat!.id, tipoVeiculo)
+      .prepare(
+        `INSERT INTO peca (nome, categoria_id, tipo_veiculo, usuario_dono) VALUES (?, ?, ?, ?)`
+      )
+      .bind(pecaNome.trim(), cat!.id, tipoVeiculo, carro.usuario)
       .run()
 
     return Number(created.meta.last_row_id)
@@ -345,6 +394,7 @@ exportImportRoutes.post('/import/json', async (c) => {
       )
       .run()
 
+    if (t.km != null && t.km > maxKmVisto) maxKmVisto = t.km
     trocasImportadas++
   }
 
@@ -386,6 +436,7 @@ exportImportRoutes.post('/import/json', async (c) => {
       )
       .run()
 
+    if (a.km != null && a.km > maxKmVisto) maxKmVisto = a.km
     abastecimentosImportados++
   }
 
@@ -404,6 +455,7 @@ exportImportRoutes.post('/import/json', async (c) => {
       .bind(carro.id, l.data, l.km, l.observacoes ?? null)
       .run()
 
+    if (l.km > maxKmVisto) maxKmVisto = l.km
     leiturasImportadas++
   }
 
@@ -444,6 +496,49 @@ exportImportRoutes.post('/import/json', async (c) => {
     problemasImportados++
   }
 
+  // 6. Importa documentos & custos fixos (IPVA, Licenciamento, Seguro)
+  for (const d of payload.documentos ?? []) {
+    if (!d.descricao || !d.dataVencimento || d.valor == null) continue
+    const cat = (d.categoria || 'IPVA').trim().toUpperCase()
+    const dup = await db
+      .prepare(
+        `SELECT id FROM despesa_fixa
+         WHERE carro_id = ? AND categoria = ? AND descricao = ? AND data_vencimento = ? AND ABS(valor - ?) < 0.01
+         LIMIT 1`
+      )
+      .bind(carro.id, cat, d.descricao.trim(), d.dataVencimento, d.valor)
+      .first<{ id: number }>()
+
+    if (dup) continue
+
+    const anoRef = d.anoReferencia || Number(d.dataVencimento.slice(0, 4)) || new Date().getFullYear()
+    await db
+      .prepare(
+        `INSERT INTO despesa_fixa
+           (carro_id, categoria, descricao, ano_referencia, valor, data_vencimento, data_pagamento, status, parcela_atual, total_parcelas, incluir_custo_km, observacoes)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .bind(
+        carro.id,
+        cat,
+        d.descricao.trim(),
+        anoRef,
+        d.valor,
+        d.dataVencimento,
+        d.dataPagamento ?? null,
+        d.status === 'PAGO' ? 'PAGO' : 'PENDENTE',
+        d.parcelaAtual ?? 1,
+        d.totalParcelas ?? 1,
+        d.incluirCustoKm === false ? 0 : 1,
+        d.observacoes ?? null
+      )
+      .run()
+
+    documentosImportados++
+  }
+
+  await syncCarroKmIfHigher(db, carro.id, maxKmVisto)
+
   return c.json({
     status: 'ok',
     importados: {
@@ -451,6 +546,7 @@ exportImportRoutes.post('/import/json', async (c) => {
       abastecimentos: abastecimentosImportados,
       leiturasKm: leiturasImportadas,
       problemas: problemasImportados,
+      documentos: documentosImportados,
     },
   })
 })

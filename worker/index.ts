@@ -11,6 +11,7 @@ import { carroRoutes } from './routes/carro'
 import { combustivelRoutes } from './routes/combustivel'
 import { dashboardRoutes } from './routes/dashboard'
 import { documentosRoutes } from './routes/documentos'
+import { dossiePublicRoutes, dossieShareRoutes } from './routes/dossiePublico'
 import { exportImportRoutes } from './routes/exportImport'
 import { hodometroRoutes } from './routes/hodometro'
 import { pecasRoutes } from './routes/pecas'
@@ -59,13 +60,15 @@ const healthHandler = async (c: AppContext) => {
 app.get('/health', healthHandler)
 app.get('/api/health', healthHandler)
 
-// ---- Rotas públicas de autenticação (login, cadastro, verificação e recuperação de senha) ----
+// ---- Rotas públicas de autenticação e dossiê compartilhado ----
 app.route('/api', authPublicRoutes)
+app.route('/api/public', dossiePublicRoutes)
 
 // ---- Rotas autenticadas da API ----
 app.use('/api/*', jwtAuthMiddleware)
 
 app.route('/api/auth', authProtectedRoutes)
+app.route('/api/dossie-share', dossieShareRoutes)
 app.route('/api/carro', carroRoutes)
 app.route('/api/pecas', pecasRoutes)
 app.route('/api/trocas', trocasRoutes)

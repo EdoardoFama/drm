@@ -62,8 +62,16 @@ export const api = {
   getPecas: (q?: string) => request(`/api/pecas${q ? `?q=${encodeURIComponent(q)}` : ''}`),
   getPeca: (id: number) => request(`/api/pecas/${id}`),
   getCategorias: () => request('/api/pecas/categorias'),
-  createPeca: (body: { nome: string; categoriaId: number }) =>
-    request('/api/pecas', { method: 'POST', body: JSON.stringify(body) }),
+  createPeca: (body: {
+    nome: string
+    categoriaId: number
+    codigoOem?: string | null
+    fabricante?: string | null
+    intervaloKm?: number | null
+    intervaloMeses?: number | null
+    observacoes?: string | null
+  }) => request('/api/pecas', { method: 'POST', body: JSON.stringify(body) }),
+  deletePeca: (id: number) => request(`/api/pecas/${id}`, { method: 'DELETE' }),
   getCarro: () => request('/api/carro'),
   listCarros: () => request('/api/carro/list'),
   createCarro: (body: unknown) => request('/api/carro/new', { method: 'POST', body: JSON.stringify(body) }),
@@ -85,6 +93,18 @@ export const api = {
     request(`/api/documentos/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   deleteDocumento: (id: number) =>
     request(`/api/documentos/${id}`, { method: 'DELETE' }),
+  getDossieShare: () => request('/api/dossie-share'),
+  saveDossieShare: (body: {
+    ocultarValores: boolean
+    diasValidade?: number | null
+    regenerarToken?: boolean
+  }) => request('/api/dossie-share', { method: 'POST', body: JSON.stringify(body) }),
+  revokeDossieShare: () => request('/api/dossie-share', { method: 'DELETE' }),
+  getPublicDossie: async (token: string) => {
+    const res = await fetch(`${base}/api/public/dossie/${encodeURIComponent(token)}`)
+    if (!res.ok) throw new Error(await extractErrorMessage(res))
+    return res.json()
+  },
   updatePeca: (id: number, body: unknown) => request(`/api/pecas/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   updateTroca: (id: number, body: unknown) => request(`/api/trocas/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   getProjecao: () => request('/api/projecao'),

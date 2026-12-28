@@ -23,6 +23,7 @@ export interface Peca {
   intervaloMeses?: number
   observacoes?: string
   tipoVeiculo?: string
+  personalizada?: boolean
 }
 
 export interface Troca {
@@ -256,4 +257,75 @@ export interface UserProfile {
   email: string
   receberAlertasEmail: boolean
   mailConfigured: boolean
+}
+
+export interface DossieShareInfo {
+  ativo: boolean
+  token?: string
+  ocultarValores?: boolean
+  expiraEm?: string | null
+  acessos?: number
+  criadoEm?: string
+}
+
+export interface DossiePublicoData {
+  geradoEm: string
+  ocultarValores: boolean
+  expiraEm: string | null
+  carro: {
+    modelo: string
+    ano: number
+    motor: string
+    versao: string
+    placa: string
+    cor: string
+    kmAtual: number
+    tipoVeiculo: string
+    observacoes: string
+    fotoUrl: string | null
+  }
+  metricas: {
+    consumoMedio: number
+    totalLitros: number
+    totalAbastecimentos: number
+    kmPorMesMedio: number | null
+  }
+  financeiro: {
+    totalCompras: number
+    totalServicos: number
+    totalCombustivel: number
+    totalDocumentos: number
+    totalGeral: number
+  } | null
+  revisoesPreventivas: Array<{
+    pecaNome: string
+    categoriaNome: string
+    ultimaTroca: string | null
+    ultimoKm: number | null
+    status: 'ATRASADO' | 'PROXIMO' | 'OK'
+  }>
+  documentos: Array<{
+    id: number
+    categoria: string
+    descricao: string
+    anoReferencia: number
+    dataVencimento: string
+    status: string
+    parcelaAtual: number
+    totalParcelas: number
+    valor: number | null
+  }>
+  historico: Array<{
+    id: number
+    tipo: string
+    dataTroca: string
+    pecaNome: string
+    categoriaNome: string
+    km: number | null
+    fornecedor: string | null
+    garantiaMeses: number | null
+    observacoes: string | null
+    valor: number | null
+    maoDeObra: number | null
+  }>
 }

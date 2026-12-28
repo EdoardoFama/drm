@@ -42,10 +42,11 @@ export async function collectAlertsForCarro(
          FROM peca p
          JOIN categoria_peca cp ON cp.id = p.categoria_id
          WHERE UPPER(COALESCE(p.tipo_veiculo, 'CARRO')) IN (?, 'TODOS')
+           AND (p.usuario_dono IS NULL OR LOWER(p.usuario_dono) = LOWER(?))
            AND (p.intervalo_km IS NOT NULL OR p.intervalo_meses IS NOT NULL)
          ORDER BY p.nome ASC`
       )
-      .bind(tipoVeiculo)
+      .bind(tipoVeiculo, carro.usuario)
       .all<PecaJoinedRow>(),
   ])
 
