@@ -114,9 +114,13 @@ export default function TopHeader({ carro, onOpenMobile }: TopHeaderProps) {
       <header className="md:hidden sticky top-0 z-20 pt-safe bg-[#0c0c17]/95 backdrop-blur-md border-b border-purple-900/40">
         <div className="h-14 px-4 flex items-center justify-between gap-2">
           <NavLink to="/" className="flex items-center gap-2 shrink-0">
-            <span className="text-lg">🏎️</span>
-            <span className="font-extrabold text-white text-base tracking-wider">
-              DR<span className="text-purple-400">M</span>
+            <img
+              src="/icons/icon-192.png?v=3"
+              alt="Capi Garage"
+              className="w-8 h-8 rounded-lg border border-purple-500/40 object-cover"
+            />
+            <span className="font-extrabold text-white text-sm tracking-wide">
+              Capi <span className="text-purple-400">Garage</span>
             </span>
           </NavLink>
 

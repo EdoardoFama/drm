@@ -40,7 +40,7 @@ export default function DossiePublico() {
       <div className="min-h-dvh-safe bg-[#0a0a12] flex items-center justify-center p-4">
         <LoadingState
           message="Carregando Dossiê do Veículo..."
-          subMessage="Consultando histórico verificado no DRM"
+          subMessage="Consultando histórico verificado no Capi Garage"
         />
       </div>
     )
@@ -83,12 +83,14 @@ export default function DossiePublico() {
       <header className="no-print border-b border-purple-900/30 bg-[#0c0c17]/95 backdrop-blur-md sticky top-0 z-20">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-purple-600 to-indigo-700 flex items-center justify-center text-sm">
-              🏎️
-            </div>
+            <img
+              src="/icons/icon-192.png?v=3"
+              alt="Capi Garage"
+              className="w-8 h-8 rounded-xl border border-purple-500/40 object-cover"
+            />
             <div>
-              <span className="font-extrabold text-white text-sm tracking-wider">
-                DR<span className="text-purple-400">M</span>
+              <span className="font-extrabold text-white text-sm tracking-wide">
+                Capi <span className="text-purple-400">Garage</span>
               </span>
               <span className="ml-2 text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-semibold">
                 ✓ Dossiê Somente-Leitura
@@ -375,7 +377,7 @@ export default function DossiePublico() {
         </section>
 
         <footer className="text-center text-xs text-gray-600 pt-4">
-          DRM · Gestão e Manutenção Veicular — Dossiê emitido em {emitidoEm}
+          Capi Garage · Gestão e Manutenção Veicular — Dossiê emitido em {emitidoEm}
         </footer>
       </main>
     </div>

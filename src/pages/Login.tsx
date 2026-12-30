@@ -64,12 +64,14 @@ export default function Login() {
       <div className="relative w-full max-w-sm">
         {/* Logo */}
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-24 h-16 rounded-2xl bg-purple-600/20 border border-purple-500/30 mb-4 px-3 shadow-lg shadow-purple-950/30">
-            <span className="text-white font-extrabold text-2xl tracking-widest">
-              DR<span className="text-purple-400">M</span>
-            </span>
-          </div>
-          <h1 className="text-2xl font-bold text-white">DRM</h1>
+          <img
+            src="/icons/icon-192.png?v=3"
+            alt="Capi Garage"
+            className="w-20 h-20 rounded-2xl border border-purple-500/40 mx-auto mb-4 shadow-lg shadow-purple-950/50 object-cover"
+          />
+          <h1 className="text-2xl font-extrabold text-white tracking-wide">
+            Capi <span className="text-purple-400">Garage</span>
+          </h1>
           <p className="text-gray-500 text-sm mt-1">Gestão e Manutenção Veicular</p>
         </div>
 
@@ -178,7 +180,7 @@ export default function Login() {
         </div>
 
         <p className="text-center text-gray-700 text-xs mt-6">
-          DRM · {new Date().getFullYear()}
+          Capi Garage · {new Date().getFullYear()}
         </p>
       </div>
     </div>

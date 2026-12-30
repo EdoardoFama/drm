@@ -16,13 +16,13 @@ export default function InstallAppModal({ isIos, onClose }: InstallAppModalProps
         <div className="flex items-start justify-between gap-3 border-b border-purple-900/30 pb-4">
           <div className="flex items-center gap-3">
             <img
-              src="/icons/icon-192.png"
-              alt="DRM"
-              className="w-12 h-12 rounded-xl border border-purple-500/30 shadow-md"
+              src="/icons/icon-192.png?v=3"
+              alt="Capi Garage"
+              className="w-12 h-12 rounded-xl border border-purple-500/40 shadow-md"
             />
             <div>
               <h2 className="text-base font-bold text-white">Instalar no Celular</h2>
-              <p className="text-xs text-purple-300/80">DRM · Aplicativo</p>
+              <p className="text-xs text-purple-300/80">Capi Garage · Aplicativo</p>
             </div>
           </div>
           <button

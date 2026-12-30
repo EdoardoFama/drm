@@ -137,11 +137,14 @@ export default function Cadastro() {
 
       <div className="relative w-full max-w-md">
         <div className="text-center mb-7">
-          <div className="inline-flex items-center justify-center w-24 h-16 rounded-2xl bg-purple-600/20 border border-purple-500/30 mb-4 px-3 shadow-lg shadow-purple-950/30">
-            <span className="text-white font-extrabold text-2xl tracking-widest">
-              DR<span className="text-purple-400">M</span>
-            </span>
-          </div>
+          <img
+            src="/icons/icon-192.png?v=3"
+            alt="Capi Garage"
+            className="w-16 h-16 rounded-2xl border border-purple-500/40 mx-auto mb-3 shadow-lg shadow-purple-950/50 object-cover"
+          />
+          <p className="text-xs font-extrabold tracking-widest uppercase text-purple-300/80 mb-1">
+            Capi Garage
+          </p>
           <h1 className="text-2xl font-bold text-white">
             {step === 'register' ? 'Criar sua conta' : 'Verifique seu e-mail'}
           </h1>
@@ -316,7 +319,7 @@ export default function Cadastro() {
         </div>
 
         <p className="text-center text-gray-700 text-xs mt-6">
-          DRM · {new Date().getFullYear()}
+          Capi Garage · {new Date().getFullYear()}
         </p>
       </div>
     </div>

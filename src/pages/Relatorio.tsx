@@ -136,7 +136,7 @@ export default function Relatorio() {
   async function compartilharNativoOuWhatsapp() {
     if (!shareUrl) return
     const titulo = `Dossiê Veicular — ${carro?.modelo || 'Veículo'} ${carro?.ano || ''}`.trim()
-    const texto = `Confira o histórico de manutenção do ${carro?.modelo || 'veículo'} no DRM:`
+    const texto = `Confira o histórico de manutenção do ${carro?.modelo || 'veículo'} no Capi Garage:`
     if (navigator.share) {
       try {
         await navigator.share({ title: titulo, text: texto, url: shareUrl })
@@ -177,7 +177,7 @@ export default function Relatorio() {
       )
       carregarDados()
     } catch {
-      setImportMsg('Erro ao importar arquivo JSON. Verifique se é um backup válido do DRM.')
+      setImportMsg('Erro ao importar arquivo JSON. Verifique se é um backup válido do Capi Garage.')
     } finally {
       setImporting(false)
       e.target.value = ''
@@ -731,7 +731,7 @@ export default function Relatorio() {
         </div>
 
         {/* Rodapé */}
-        <div className="text-center text-xs text-gray-600 py-4">DRM — emitido em {hoje}</div>
+        <div className="text-center text-xs text-gray-600 py-4">Capi Garage — emitido em {hoje}</div>
       </div>
     </>
   )

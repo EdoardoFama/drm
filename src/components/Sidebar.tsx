@@ -170,12 +170,14 @@ export default function Sidebar({ carro, mobileOpen, onClose }: SidebarProps) {
     <div className={`p-4 border-b border-purple-900/30 shrink-0 ${isMobile ? 'pt-safe' : ''}`}>
       <div className="flex items-center justify-between">
         <NavLink to="/" className="flex items-center gap-2.5 group">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-purple-600 to-indigo-700 flex items-center justify-center shadow-lg shadow-purple-900/30 group-hover:scale-105 transition-transform">
-            <span className="text-white text-base">🏎️</span>
-          </div>
+          <img
+            src="/icons/icon-192.png?v=3"
+            alt="Capi Garage"
+            className="w-10 h-10 rounded-xl border border-purple-500/40 shadow-lg shadow-purple-900/30 group-hover:scale-105 transition-transform object-cover shrink-0"
+          />
           <div>
-            <span className="font-extrabold text-white text-base tracking-wider block">
-              DR<span className="text-purple-400">M</span>
+            <span className="font-extrabold text-white text-base tracking-wide block leading-tight">
+              Capi <span className="text-purple-400">Garage</span>
             </span>
             <span className="text-[10px] text-gray-500 font-medium tracking-wider uppercase block">
               Gestão Veicular

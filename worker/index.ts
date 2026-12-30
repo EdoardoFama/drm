@@ -41,7 +41,7 @@ app.use('*', rateLimitMiddleware)
 const healthHandler = async (c: AppContext) => {
   const response: Record<string, unknown> = {
     status: 'UP',
-    service: 'drm',
+    service: 'capi-garage',
     runtime: 'cloudflare-workers',
     timestamp: Date.now(),
   }
@@ -102,7 +102,7 @@ app.all('*', async (c) => {
   }
   return c.json({
     status: 'UP',
-    name: 'DRM API (Cloudflare Workers)',
+    name: 'Capi Garage API (Cloudflare Workers)',
     docs: '/api/health',
   })
 })

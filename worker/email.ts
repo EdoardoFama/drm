@@ -194,7 +194,7 @@ async function sendSmtpHtmlEmail(
   const dateHeader = new Date().toUTCString()
 
   const mimeMessage = [
-    `From: ${encodeMimeWord('DRM — Gestão Veicular')} <${username}>`,
+    `From: ${encodeMimeWord('Capi Garage — Gestão Veicular')} <${username}>`,
     `To: <${dest}>`,
     `Subject: ${encodeMimeWord(subject)}`,
     `Date: ${dateHeader}`,
@@ -261,8 +261,8 @@ function montarHtmlEmail(
         <table width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background-color:#131322;border:1px solid #3b1464;border-radius:16px;padding:32px;">
           <tr>
             <td align="center" style="padding-bottom:20px;">
-              <div style="display:inline-block;padding:10px 22px;border-radius:12px;background-color:#2e1065;border:1px solid #7e22ce;font-size:22px;font-weight:800;letter-spacing:3px;color:#ffffff;">
-                DR<span style="color:#c084fc;">M</span>
+              <div style="display:inline-block;padding:10px 22px;border-radius:12px;background-color:#2e1065;border:1px solid #7e22ce;font-size:20px;font-weight:800;letter-spacing:1.5px;color:#ffffff;">
+                Capi <span style="color:#c084fc;">Garage</span>
               </div>
             </td>
           </tr>
@@ -303,12 +303,12 @@ export async function enviarCodigoVerificacao(
   nome: string,
   codigo: string
 ): Promise<void> {
-  const assunto = `DRM — Código de verificação: ${codigo}`
-  const plainText = `Olá, ${nome}!\n\nUse o código abaixo para confirmar seu e-mail e ativar sua conta no DRM — Gestão Veicular:\n\n${codigo}\n\nEste código expira em 15 minutos. Se você não solicitou este cadastro, ignore este e-mail.`
+  const assunto = `Capi Garage — Código de verificação: ${codigo}`
+  const plainText = `Olá, ${nome}!\n\nUse o código abaixo para confirmar seu e-mail e ativar sua conta no Capi Garage — Gestão Veicular:\n\n${codigo}\n\nEste código expira em 15 minutos. Se você não solicitou este cadastro, ignore este e-mail.`
   const html = montarHtmlEmail(
-    'Confirme seu cadastro no DRM',
+    'Confirme seu cadastro no Capi Garage',
     `Olá, ${escapeHtml(nome)}!`,
-    'Use o código abaixo para confirmar seu e-mail e ativar sua conta no <strong>DRM — Gestão Veicular</strong>:',
+    'Use o código abaixo para confirmar seu e-mail e ativar sua conta no <strong>Capi Garage — Gestão Veicular</strong>:',
     codigo,
     'Este código expira em 15 minutos. Se você não solicitou este cadastro, basta ignorar este e-mail.'
   )
@@ -321,12 +321,12 @@ export async function enviarCodigoRecuperacaoSenha(
   nome: string,
   codigo: string
 ): Promise<void> {
-  const assunto = `DRM — Recuperação de senha: ${codigo}`
-  const plainText = `Olá, ${nome}!\n\nRecebemos um pedido para redefinir sua senha no DRM. Use o código abaixo para criar uma nova senha:\n\n${codigo}\n\nEste código expira em 15 minutos. Se você não pediu a alteração, ignore este e-mail com segurança.`
+  const assunto = `Capi Garage — Recuperação de senha: ${codigo}`
+  const plainText = `Olá, ${nome}!\n\nRecebemos um pedido para redefinir sua senha no Capi Garage. Use o código abaixo para criar uma nova senha:\n\n${codigo}\n\nEste código expira em 15 minutos. Se você não pediu a alteração, ignore este e-mail com segurança.`
   const html = montarHtmlEmail(
     'Recuperação de senha',
     `Olá, ${escapeHtml(nome)}!`,
-    'Recebemos um pedido para redefinir sua senha no <strong>DRM</strong>. Use o código abaixo para criar uma nova senha:',
+    'Recebemos um pedido para redefinir sua senha no <strong>Capi Garage</strong>. Use o código abaixo para criar uma nova senha:',
     codigo,
     'Este código expira em 15 minutos. Se você não pediu a alteração, ignore este e-mail com segurança.'
   )
@@ -351,14 +351,14 @@ export async function enviarResumoAlertasVeiculares(
   const atrasados = itens.filter((i) => i.status === 'ATRASADO').length
   const assunto =
     atrasados > 0
-      ? `DRM — 🚨 ${atrasados} alerta(s) vencido(s) nos seus veículos`
-      : `DRM — 🔔 ${itens.length} revisão(ões) ou documento(s) próximos`
+      ? `Capi Garage — 🚨 ${atrasados} alerta(s) vencido(s) nos seus veículos`
+      : `Capi Garage — 🔔 ${itens.length} revisão(ões) ou documento(s) próximos`
 
   const linhasTexto = itens.map(
     (i) =>
       `- [${i.status === 'ATRASADO' ? 'VENCIDO' : 'PRÓXIMO'}] ${i.veiculo} · ${i.titulo} (${i.detalhe})`
   )
-  const plainText = `Olá, ${nome}!\n\nResumo automático dos seus veículos no DRM:\n\n${linhasTexto.join('\n')}\n\nAcesse seu painel: ${appUrl}/alertas\n\nPara desativar estes avisos, acesse Minha Conta no aplicativo DRM.`
+  const plainText = `Olá, ${nome}!\n\nResumo automático dos seus veículos no Capi Garage:\n\n${linhasTexto.join('\n')}\n\nAcesse seu painel: ${appUrl}/alertas\n\nPara desativar estes avisos, acesse Minha Conta no aplicativo Capi Garage.`
 
   const cardsHtml = itens
     .map((i) => {
@@ -382,8 +382,8 @@ export async function enviarResumoAlertasVeiculares(
         <table width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background-color:#131322;border:1px solid #3b1464;border-radius:16px;padding:28px;">
           <tr>
             <td align="center" style="padding-bottom:16px;">
-              <div style="display:inline-block;padding:8px 20px;border-radius:12px;background-color:#2e1065;border:1px solid #7e22ce;font-size:20px;font-weight:800;letter-spacing:3px;color:#ffffff;">
-                DR<span style="color:#c084fc;">M</span>
+              <div style="display:inline-block;padding:8px 20px;border-radius:12px;background-color:#2e1065;border:1px solid #7e22ce;font-size:18px;font-weight:800;letter-spacing:1.5px;color:#ffffff;">
+                Capi <span style="color:#c084fc;">Garage</span>
               </div>
             </td>
           </tr>
@@ -400,12 +400,12 @@ export async function enviarResumoAlertasVeiculares(
           </tr>
           <tr>
             <td align="center" style="padding-bottom:20px;">
-              <a href="${appUrl}/alertas" style="display:inline-block;padding:12px 24px;border-radius:10px;background-color:#9333ea;color:#ffffff;text-decoration:none;font-size:13px;font-weight:700;">Abrir DRM agora</a>
+              <a href="${appUrl}/alertas" style="display:inline-block;padding:12px 24px;border-radius:10px;background-color:#9333ea;color:#ffffff;text-decoration:none;font-size:13px;font-weight:700;">Abrir Capi Garage agora</a>
             </td>
           </tr>
           <tr>
             <td style="font-size:11px;line-height:1.5;color:#9ca3af;border-top:1px solid #2e1065;padding-top:14px;text-align:center;">
-              Você pode gerenciar ou pausar os alertas automáticos em <strong>Minha Conta</strong> dentro do app DRM.
+              Você pode gerenciar ou pausar os alertas automáticos em <strong>Minha Conta</strong> dentro do app Capi Garage.
             </td>
           </tr>
         </table>
